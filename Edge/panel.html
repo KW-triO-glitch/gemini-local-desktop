@@ -1,0 +1,62 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><title>Gemini Local</title>
+<style>
+*{box-sizing:border-box}body{background:#10141c;color:#e5eaf7;font:15px/1.5 "Segoe UI";margin:4vh auto;width:min(94%,1200px);color-scheme:dark}
+header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}strong{font-size:23px;margin-right:auto}b{color:#8edfcc}main{display:grid;grid-template-columns:30% 1fr;gap:18px;margin:18px 0}
+section{background:#191f2b;border:1px solid #303949;border-radius:18px;padding:20px;min-width:0}button,input,textarea{font:inherit;border:1px solid #394457;border-radius:9px;padding:10px;background:#111722;color:inherit}button{background:#303c51;cursor:pointer;padding:9px 15px}button:hover{filter:brightness(1.25)}.go{background:#92e1cd;color:#102624;font-weight:600}input[type=search],textarea{width:100%;margin:10px 0}textarea{font:14px/1.55 Consolas;resize:vertical}label{display:block;overflow-wrap:anywhere;padding:4px}label:hover{background:#273248}#files{height:56vh;overflow:auto}#status{color:#ffda99;position:sticky;bottom:0;background:#10141c;padding:12px}small{color:#afbed5}h3{margin:0 0 10px}dialog{background:#191f2b;color:white;width:90%;border:1px solid #445;border-radius:14px}dialog::backdrop{background:#000a}dialog textarea{width:49%;height:55vh}@media(max-width:780px){main{display:block}#files{height:22vh}}
+</style>
+<header><strong><b>✦</b> Gemini Local</strong><small>Рабочая область · Edge</small><button id="open" class="go">Выбрать папку</button></header>
+<main><section><h3 id="project">Файлы проекта</h3><input id="filter" type="search" placeholder="Поиск по пути"><footer><button id="include">+ По фильтру</button><button id="exclude">− По фильтру</button></footer><div id="files">Откройте папку и отметьте файлы UTF-8.</div><small id="count"></small></section>
+<section><h3>01　Задача для Gemini</h3><textarea rows="3" id="task" placeholder="Что нужно проверить или изменить?"></textarea>
+<style>
+#agent{margin:12px 0;padding:16px;background:#202d39;border-radius:12px}#agent footer{margin:10px 0}#log{max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#b8d5eb}#stop{color:#ffbcbc}#batch{max-height:20vh;overflow:auto}#batch button{margin:3px}#batch button.active{border-color:#92e1cd}button:disabled{opacity:.45}#limit{width:72px}
+</style>
+<style>
+body{width:min(95%,1440px);background:#0d121b}main{grid-template-columns:minmax(260px,28%) minmax(0,1fr)}
+#files{height:55vh;font:13px/1.6 Consolas}section:first-child{position:sticky;top:10px;align-self:start}
+details{margin:12px 0;background:#131c28;border-radius:12px;padding:12px}summary{cursor:pointer;color:#a6e2d6;font-weight:600}
+select,#cwd,#filterTests{padding:9px;border:1px solid #394457;background:#101823;color:inherit;border-radius:8px;max-width:100%}
+#cwd,#filterTests{width:100%;margin:8px 0}#terminal,#runs{white-space:pre-wrap;overflow:auto;max-height:300px;overflow-wrap:anywhere}
+#runs article{border-top:1px solid #364455;padding:12px 0}#runs button{margin:5px}
+#log{max-height:240px}#tools{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#tools>*{min-width:0}#tools select{width:100%}#tools button{padding:7px 10px}
+#agent{border:1px solid #41655f}#status{z-index:2}#files label:has(:checked){color:#94ead4}
+@media(max-width:850px){main{display:block}section:first-child{position:static}#tools{display:block}}
+</style>
+<details open><summary>Проект · память и инструменты</summary>
+<div id="tools"><div>
+<h4>Память проекта</h4>
+<textarea id="memo" rows="5" maxlength="8000" placeholder="Правила, архитектура, ограничения. Передаются агенту при каждом запуске."></textarea>
+<footer><button id="remember">Сохранить</button><button id="restore">Открыть последний</button></footer>
+<small>Выбор файлов, правила и задачи хранятся в этом профиле Edge.</small>
+<h4>Режим работы</h4>
+<label><input id="autoWrite" type="checkbox"> Автозапись с резервной копией</label>
+<label><input id="allowGit" type="checkbox"> Разрешить агенту сводки Git</label>
+<label><input id="verify" type="checkbox"> Собирать и тестировать после правок, отправлять вывод Gemini и исправлять ошибки</label>
+<small>Сборка запускает код проекта с вашими правами. Используйте доверенную рабочую копию.</small>
+</div><div><h4>PowerShell · Git и .NET</h4>
+<input id="cwd" placeholder="Полный путь к выбранной папке Windows">
+<footer><button id="connect">Подключить</button><b id="link">Отключён</b></footer>
+<p>Сборка</p><select id="solution"></select>
+<p>Тесты</p><select id="suite"></select>
+<input id="filterTests" placeholder="Фильтр dotnet test (необязательно)">
+<footer><button data-op="status">Git status</button><button data-op="diff">Статистика</button><button data-op="log">Коммиты</button><button data-op="build">Сборка</button><button data-op="test">Тесты</button></footer>
+</div></div><pre id="terminal"></pre></details>
+<details><summary>История задач</summary><div id="runs"></div></details>
+<div id="agent"><b>Агент · 0.3</b>
+<label><input type="checkbox" id="all"> Отметить все доступные файлы (включая скрытые поиском)</label>
+<small>Агент отправит задачу и отмеченные пути в текущий чат. Затем по запросу Gemini отправит содержимое отмеченных файлов. Проверьте выбор на наличие секретов. По умолчанию запись после просмотра.</small>
+<footer>Шагов <input type="number" id="limit" min="1" max="60" value="12"><button class="go" id="run">Запустить агента</button><button id="stop" disabled>Стоп</button><button id="undo">Откатить пакет</button></footer>
+<div id="log" role="log">Откройте отдельный новый чат для проекта. Не переключайте диалоги во время работы.</div></div>
+<details><summary>Ручной режим</summary><button id="prepare">Собрать запрос</button> <button id="tree">Только список путей</button>
+<textarea id="draft" rows="10" placeholder="Проверьте текст и удалите секреты перед вставкой"></textarea>
+<footer><button class="go" id="insert">Вставить в Gemini</button><button id="copy">Копировать</button><small>Отправка вручную</small></footer>
+<hr style="border:1px solid #303949;margin:24px 0">
+<h3>02　Правка файла</h3><button id="get">Получить ответ Gemini</button>
+<textarea id="reply" rows="4" placeholder="Или вставьте JSON из ответа вручную"></textarea>
+<button id="review">Сравнить с оригиналом</button></details></section></main>
+<div id="status" role="status">При вставке текст станет доступен сайту Gemini. Проверяйте содержимое заранее.</div>
+<dialog><div id="batch"></div><h3 id="path"></h3><button id="jump">К первому отличию</button> Слева оригинал, справа новая версия<br><textarea readonly id="before"></textarea> <textarea readonly id="after"></textarea><footer><button id="cancel">Отмена</button><button class="go" id="save">Записать весь пакет</button></footer></dialog>
+<script src="panel.js"></script><script src="agent.js"></script><script src="project.js"></script><script src="loop.js"></script></html>
+
+
+

@@ -1,0 +1,6 @@
+const fs=require("node:fs"),path=require("node:path")
+const dir=path.join(process.env.LOCALAPPDATA,"GeminiLocalDesktop")
+fs.mkdirSync(dir,{recursive:true})
+const name=path.join(dir,"channel")
+if(!fs.existsSync(name))fs.writeFileSync(name,require("node:crypto").randomUUID(),{flag:"wx"})
+module.exports="\\\\.\\pipe\\GeminiLocalDesktop-"+fs.readFileSync(name,"utf8").trim()

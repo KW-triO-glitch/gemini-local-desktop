@@ -1,0 +1,12 @@
+const fs=require("fs"),path=require("path"),cp=require("child_process"),assert=require("assert")
+const out=fs.mkdtempSync(path.join(require("os").tmpdir(),"GLCheck-"))
+const fixture=path.join(out,"DemoNet")
+fs.cpSync(path.resolve(__dirname,"DemoNet"),fixture,{recursive:true})
+console.log(out)
+const electron=require("electron")
+const proc=cp.spawnSync(electron,[".","--selftest"],{windowsHide:true,env:{...process.env,GL_REGRESSION:"1",GL_FIXTURE:fixture,GL_RESULT:out},timeout:100000})
+console.log(proc.status,proc.stderr.toString().slice(-800))
+const data=JSON.parse(fs.readFileSync(path.join(out,"result.json")))
+console.log(data)
+assert(data.run&&data.empty&&data.blocked);for(const n of ["CalculatorTests.cs","DemoNet.csproj"])assert(fs.readFileSync(path.join(fixture,n)).equals(fs.readFileSync(path.join(__dirname,"DemoNet",n))))
+
