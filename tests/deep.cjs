@@ -1,6 +1,14 @@
 const fs=require("fs"),path=require("path"),net=require("net")
 module.exports=async(win,app)=>{
  const socket=net.connect(require("../bridge/pipe.cjs")+"-test")
+ let pending=""
+ socket.setEncoding("utf8").on("data",chunk=>{
+ pending+=chunk
+ while(pending.includes("\n")){
+ const i=pending.indexOf("\n"),m=JSON.parse(pending.slice(0,i));pending=pending.slice(i+1)
+ socket.write(JSON.stringify({id:m.id,result:{ready:true,version:4,count:0,url:"https://gemini.google.com/app"}})+"\n")
+ }
+ })
  const run=s=>win.webContents.executeJavaScript(s)
  const save=x=>fs.writeFileSync(path.join(process.env.GL_RESULT,"result.json"),JSON.stringify(x))
  try{

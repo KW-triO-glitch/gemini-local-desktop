@@ -21,12 +21,12 @@ async function recent(){
  for(const dir of dirs)el.add(new Option(dir.split("\\").pop(),dir))
  if(typeof projectLinks==="function")projectLinks(dirs)
 }
-async function selectProject(path){
- await chatReady
+async function selectProject(path,restore=false){
+ if(!restore)await chatReady
  const dir=await desktop.choose(path)
  if(!dir)return
  if(typeof saveDraft==="function")await saveDraft()
- await loadProject(new Entry(dir));await recent();await switchSpace(dir);openPane(thread.messages.length?"work":"filePane")
+ await loadProject(new Entry(dir));await recent();await switchSpace(dir);localStorage.lastSpace=dir;if(restore)setMode("read");openPane(restore||thread.messages.length?"work":"filePane")
  $("cwd").value=dir;$("cwd").title=dir
  port=true;$("link").textContent="Готов"
  msg("Проект открыт · "+dir)
@@ -34,20 +34,33 @@ async function selectProject(path){
 $("recent").onchange=async e=>{
  if(!busy&&e.target.value){busy=true;try{await selectProject(e.target.value)}catch(e){msg(e.message)}finally{busy=false}}
 }
-let connectingGL
+let connectingGL,cancelLink=false
 async function connectGL(){
  if(connectingGL)return connectingGL
- if(await desktop.connected())return
- if(!connectingGL)connectingGL=(async()=>{
- msg("Подключаю Gemini…")
- await desktop.edge(true)
- for(let i=0;i<60;i++){
- await delay(350)
- if(!await desktop.connected())continue
- try{const r=await desktop.chat("read","","");if(r.ready&&r.url&&!r.url.includes("#gl-desktop-")){msg("Gemini подключён");return}}catch{}
+ cancelLink=false
+ connectingGL=(async()=>{
+ const linked=await desktop.connected()
+ if(!linked)await desktop.edge(true)
+ $("linkWait").hidden=false
+ let reopened=!linked
+ for(let i=0;i<70;i++){
+ if(cancelLink)throw Error("Подключение отменено. Запрос не отправлен.")
+ if(await desktop.connected()){
+ try{
+ const r=await desktop.chat("read","","")
+ if(r.error)throw Error(r.error)
+ if((r.version!==4&&!r.error)||r.ready&&r.url&&!r.url.includes("#gl-desktop-")){
+ if(cancelLink)break
+ if(r.model&&!thread?.model)$("modelPicker").textContent=r.model
+ return
  }
- throw Error("Нет связи. Проверьте вход в Gemini и версию расширения 0.4.3. Нажмите значок Gemini Local в пустой вкладке Gemini.")
- })().finally(()=>{connectingGL=null})
+ }catch(e){if(i>=65||/Нет ответа Edge|закрыта/.test(e.message))throw e}
+ }else if(!reopened&&i>=4){await desktop.edge(true);reopened=true}
+ $("linkText").textContent=i<12?"Подключаю Gemini…":"Ожидаю вкладку. Проверьте вход в Edge."
+ await delay(350)
+ }
+ throw Error(cancelLink?"Подключение отменено":"Нет связи. Проверьте вход в Gemini и версию расширения 0.4.3. Нажмите значок Gemini Local в пустой вкладке Gemini.")
+ })().finally(()=>{connectingGL=null;$("linkWait").hidden=true})
  return connectingGL
 }
 $("edge").onclick=async()=>{try{if(await desktop.connected())return msg("Gemini подключён. Можно писать в чат.");await connectGL()}catch(e){msg(e.message)}}

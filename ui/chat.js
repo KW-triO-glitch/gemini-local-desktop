@@ -133,6 +133,7 @@ function showThread(t){
  clearJourney();$("answer").hidden=false;resumeRun=null;thread=t;chatUrl="";turn=null;pictures=t.pictures||[];inbox=[];lastReport=""
  if(!space)t.mode="talk"
  if(t.mode==="auto")t.mode="edit"
+ if(t.inFlight){t.interrupted=true;t.inFlight=false}
  if(t.queued?.length){t.draft=[...t.queued,t.draft].filter(Boolean).join("\n");t.queued=[]}
  setMode(t.mode||"talk");$("chatName").textContent=t.title
  $("modelPicker").textContent=t.model||"Модель · Edge"
@@ -140,7 +141,7 @@ function showThread(t){
  $("task").value=t.draft||"";$("queueLine").textContent="";$("corrections").replaceChildren()
  for(const id of ["question","log","answer"])$(id).replaceChildren()
  for(const id of ["proof","progress","exportBar"])$(id).hidden=true
- paintPictures();paintMessages();listThreads();openPane("work")
+ paintPictures();paintMessages();listThreads();openPane("work");recoverUI(t)
  requestAnimationFrame(()=>{if(thread===t)$("work").scrollTop=t.scroll??$("work").scrollHeight})
 }
 async function createThread(){
@@ -150,7 +151,7 @@ async function createThread(){
 $("createThread").onclick=$("newTask").onclick=createThread
 $("standalone").onclick=async()=>{
  if(busy)return
- await saveDraft();await switchSpace("");setMode("talk");$("cwd").value="";$("cwd").title="";$("task").focus()
+ await saveDraft();localStorage.lastSpace="";await switchSpace("");setMode("talk");$("cwd").value="";$("cwd").title="";$("task").focus()
  $("task").focus()
 }
 $("work").addEventListener("scroll",()=>{
@@ -190,7 +191,7 @@ function paintMessages(){
  bar.append(button("Экспорт .md",()=>exportText(m.text)))
  row.append(bar)
  }
- view.append(row)
+ decorateMessage(row,m);view.append(row)
  }
  $("start").hidden=!!view.childElementCount
 }
@@ -282,14 +283,14 @@ async function prepareBridge(){
  const state=await desktop.chat("read","","")
  check(!state.error,state.error)
  if(state.version===4){
- check(!state.dirty&&!state.generating,"Завершите ответ или очистите черновик в Edge")
+ check(state.ready&&!state.dirty&&!state.generating,"Завершите ответ или очистите черновик в Edge")
  const wanted=chatUrl||thread.url||home
- if(state.url!==wanted&&!(!thread.url&&!chatUrl&&state.count===0&&state.url===home)){
+ if(state.url!==wanted||wanted===home&&state.count>0){
  await desktop.chat("switch",wanted,"")
  let ready=false
  for(let j=0;j<25;j++){
  await delay(400);guard()
- try{const next=await desktop.chat("read","","");if(next.url===wanted&&next.ready&&!next.generating){ready=true;break}}catch{}
+ try{const next=await desktop.chat("read","","");if(next.url===wanted&&next.ready&&!next.generating&&!next.dirty&&(wanted!==home||next.count===0)){ready=true;break}}catch{}
  }
  check(ready,"Не удалось открыть выбранный чат. Проверьте Edge.")
  }
@@ -303,25 +304,26 @@ async function prepareBridge(){
 }
 function activeTurnUI(){$("question").textContent="";$("log").textContent=""}
 function beginTurn(task){
+ $("recovery")?.remove()
  additions.clear();$("suggest").hidden=true
  $("answer").hidden=false;$("answer").replaceChildren()
  prepared=false
  thread.queued=[...inbox]
- turn={text:task,images:pictures,role:"user"}
+ thread.inFlight=true;thread.interrupted=false;turn={text:task,images:pictures,role:"user",time:Date.now()};startTimerGL()
  if(!thread.messages.length&&!thread.renamed)thread.title=task.replace(/\s+/g," ").slice(0,55)
  thread.messages.push(turn);thread.time=Date.now();thread.pictures=[];pictures=[];thread.draft=""
  $("task").value="";$("corrections").replaceChildren();$("task").placeholder="Добавить уточнение…";$("run").textContent="Уточнить ↑"
- $("queueLine").textContent="";paintPictures();paintMessages();listThreads();bottom()
+ $("queueLine").textContent="";paintPictures();paintMessages();listThreads();drawQueue();bottom()
 }
 function bottom(){requestAnimationFrame(()=>{$("work").scrollTop=$("work").scrollHeight})}
 async function endTurn(text,run){
  if(!turn)return
  if(/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl))thread.url=chatUrl
  const actions=(run?.events||[]).filter(s=>!/^Шаг \d+$|^Отправлено/.test(s))
- thread.messages.push({role:"model",text,request:turn.text,actions,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
+ thread.messages.push({role:"model",text,request:turn.text,actions,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
  thread.scroll=Number.MAX_SAFE_INTEGER
  thread.time=Date.now()
- notifyGL(run,text)
+ thread.inFlight=false;stopTimerGL();notifyGL(run,text)
  turn=null;prepared=false
  $("task").placeholder="Напишите сообщение…";$("run").textContent="Отправить　↑"
  if(inbox.length&&(run||stopped||!text||text.startsWith("Ответ не получен"))){$("task").value=[...inbox,$("task").value].filter(Boolean).join("\n");inbox=[]}
@@ -338,6 +340,7 @@ async function plainChat(text,draft="",queued=false){
  await connectGL()
  check(queued||$("task").value.trim()===text,"Текст изменился. Нажмите Enter ещё раз.")
  $("mode").disabled=true;running=true;stopped=false;chatUrl="";$("stop").disabled=false
+ if(queued){if(inbox[0]!==text||stopped)return;inbox.shift();draft=$("task").value}
  beginTurn(text||"Опиши изображение.")
  $("task").value=draft;$("run").textContent="В очередь ↑"
  try{
@@ -354,8 +357,7 @@ $("run").onclick=async()=>{
  const input=$("task").value.trim()
  if(running){
  if(!input)return
- inbox.push(input);thread.queued=[...inbox];persist().catch(e=>msg(e.message));$("task").value=""
- $("queueLine").textContent="В очереди · "+inbox.length+"   "+input.slice(0,80)
+ inbox.push(input);$("task").value="";resizeRC();saveQueue()
  return
  }
  if(busy||!thread)return
@@ -369,8 +371,8 @@ $("run").onclick=async()=>{
  busy=true
  try{
  await plainChat(input)
- while(!stopped&&inbox.length){const next=inbox.shift(),draft=$("task").value;await plainChat(next,draft,true)}
- }catch(e){msg(e.message)}finally{busy=false}
+ while(!stopped&&inbox.length){const next=inbox[0];await plainChat(next,"",true)}
+ }catch(e){if(inbox.length){$("task").value=[...inbox,$("task").value].filter(Boolean).join("\n");inbox=[];saveQueue();resizeRC()}msg(e.message)}finally{busy=false}
 }
 $("task").onkeydown=e=>{
  if(e.key==="Escape")$("suggest").hidden=true
@@ -387,7 +389,7 @@ document.addEventListener("keydown",e=>{
 window.addEventListener("beforeunload",()=>{if(!busy)saveDraft()})
 openPane("work")
 $("mode").disabled=true
-const chatReady=switchSpace("").then(()=>recent()).finally(()=>{$("mode").disabled=false;document.body.dataset.ready="yes";$("task").focus()})
+const chatReady=new Promise(resolve=>window.addEventListener("DOMContentLoaded",resolve,{once:true})).then(()=>startWorkspace()).finally(()=>{$("mode").disabled=false;document.body.dataset.ready="yes";$("task").focus()})
 $("planView").onclick=()=>{
  if(!$("progress").hidden){$("progress").open=true;$("progress").scrollIntoView({block:"start"});return}
  const last=[...document.querySelectorAll(".timeline")].reverse().find(d=>d.querySelector("summary")?.textContent.startsWith("План"))
@@ -412,7 +414,7 @@ function mentions(){
  }else{chosen.add(path);render()}
  }
  area.setRangeText("@"+path+" ",end-query.length-1,end,"end")
- list.hidden=true;area.focus()
+ list.hidden=true;area.focus();resizeRC();saveDraft().catch(e=>msg(e.message))
  }))
  if(list.childElementCount===6)break
  }

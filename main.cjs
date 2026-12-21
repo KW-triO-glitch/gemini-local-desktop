@@ -31,6 +31,7 @@ ipcMain.handle("stop",()=>{commands.kill();symbols.clear()})
 let pairing="",launched=0
 ipcMain.handle("edge",async(_,auto=false)=>{
  if(!auto)return shell.openExternal("microsoft-edge:https://gemini.google.com/app")
+ if(socket&&pairing&&Date.now()-launched>18000){socket.destroy();socket=null}
  if(socket||Date.now()-launched<18000)return
  pairing=require("crypto").randomUUID()
  launched=Date.now()
@@ -57,16 +58,17 @@ function listen(){
  try{const r=JSON.parse(data.slice(0,i));if(Object.hasOwn(r,"pair")){if(r.pair&&r.pair!==pairing){s.destroy();return}if(pairing){pairing="";launched=0;win?.focus()}}else if(pending&&r.id===pending.id)pending.finish(r)}catch{s.destroy()}
  data=data.slice(i+1)
  }
- }).on("error",()=>{}).on("close",()=>{socket=null;pending?.finish({error:"Связь с Edge закрыта"})})
+ }).on("error",()=>{}).on("close",()=>{if(socket!==s)return;socket=null;pending?.finish({error:"Связь с Edge закрыта"})})
  })
  server.on("error",e=>dialog.showErrorBox("Связь Edge",e.message))
  server.listen(require("./bridge/pipe.cjs")+(process.argv.includes("--isolated-ui-test")?"-ui-"+process.pid:testing&&!process.env.GL_EDGE?"-test":""))
 }
-app.on("second-instance",()=>{win?.restore();win?.focus()})
+app.on("second-instance",()=>{win?.show();win?.restore();win?.focus()})
 app.whenReady().then(async()=>{
  listen()
  win=new BrowserWindow({width:1420,height:940,minWidth:1060,minHeight:720,show:!testing,icon:path.join(__dirname,"app.ico"),autoHideMenuBar:true,backgroundColor:"#10141c",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,sandbox:true,nodeIntegration:false}})
  require("./studio.cjs")(win,()=>root,()=>writable)
+ require("./updates.cjs").installHandlers(win)
  const web=win.webContents
  web.on("did-start-loading",()=>{writable=false})
  const langs=web.session.availableSpellCheckerLanguages.filter(l=>["ru","ru-RU","en-US"].includes(l))

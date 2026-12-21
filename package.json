@@ -1,6 +1,6 @@
 {
   "name": "gemini-local-desktop",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0-rc.2",
   "description": "Windows desktop workspace for Gemini and local projects",
   "main": "main.cjs",
   "scripts": {

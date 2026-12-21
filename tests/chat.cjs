@@ -1,7 +1,7 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("node:assert/strict"),net=require("net")
 ;(async()=>{
  const data=fs.mkdtempSync(path.join(require("os").tmpdir(),"GLChat-"))
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc1/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc2/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  const errors=[],actions=[]
  let client
  try{
@@ -43,6 +43,13 @@ const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path
  await w.fill("#task","Как проверить доступность воды в симуляции?")
  await w.press("#task","Enter")
  await w.waitForSelector(".message.user")
+ await w.fill("#task","Убрать перед отправкой")
+ await w.press("#task","Enter")
+ await w.locator(".queueItem").getByText("Убрать",{exact:true}).click()
+ await w.fill("#task","Изменить до отправки")
+ await w.press("#task","Enter")
+ await w.locator(".queueItem").getByText("Изменить",{exact:true}).click()
+ assert.equal(await w.inputValue("#task"),"Изменить до отправки")
  await w.fill("#task","Покажи пример на C#.")
  await w.press("#task","Enter")
  await w.waitForSelector(".message.model code")

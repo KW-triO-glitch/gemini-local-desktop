@@ -137,7 +137,7 @@ click("run",async()=>{
  tab("work");$("progress").open=true;$("question").textContent=task;$("answer").textContent="";running=true;stopped=false;pauseRequested=false;chatUrl=expectedChat;requireFreshChat=false;snapshots.clear()
  beginTurn(task);activeTurnUI()
  const controls=[...document.querySelectorAll("main button,main input,main textarea,main select,#open")]
- controls.forEach(x=>x.disabled=!["task","run","stop","pauseRun","mention","planView","filesToggle","railToggle","filter"].includes(x.id)&&!x.dataset.tab)
+ controls.forEach(x=>x.disabled=!["task","run","stop","pauseRun","mention","planView","filesToggle","railToggle","filter","scope"].includes(x.id)&&!x.dataset.tab)
  const flow=deep?(prior?structuredClone(prior.flow):newFlow()):null;resumeRun=null;indexStamp="";$("exportBar").hidden=true;lastReport="";activeRun={threadId:thread.id,task,flow,mode:{readOnly,verify,needsWrite,protect},time:new Date().toLocaleString(),events:[],state:"В процессе"}
  project.runs.unshift(activeRun);project.runs.length=Math.min(50,project.runs.length)
  $("log").textContent=""
@@ -158,7 +158,7 @@ click("run",async()=>{
  result=await ask(prompt)
  guard()
  if(inbox.length){
- const extra=inbox.splice(0);thread.queued=[]
+ const extra=inbox.splice(0);thread.queued=[];drawQueue()
  for(const path of additions){paths.add(path);chosen.add(path);indexStamp=""}
  additions.clear();if(flow){flow.selected=[...paths];flow.total=paths.size;flow.scope=await digest(JSON.stringify([...paths].sort()));flow.required=coverage(task,paths)}
  for(const text of extra)thread.messages.push({role:"user",text})

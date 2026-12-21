@@ -1,0 +1,39 @@
+#rail #paletteButton{color:#c3c6c9}
+#paletteButton kbd{float:right;color:#94989e;font:12px "Segoe UI";margin:2px}
+#rail #updateButton{font-size:12px;color:#acaeb2}
+#updateButton.available:after{content:" ●";color:var(--brand)}
+.palette,.updateBox{color:#eee;width:min(560px,90vw);border:1px solid #444649;border-radius:20px;box-shadow:0 20px 70px #0007;background:#232426;padding:18px}
+.palette::backdrop,.updateBox::backdrop,.zoomPic::backdrop{background:#08090b99}
+.palette>input{width:100%;font-size:17px;border:none;border-bottom:1px solid var(--rule);background:none;outline:0;padding:13px}
+.paletteList{max-height:45vh;overflow:auto;margin:12px 0}
+.paletteList button{width:100%;background:none;border:0;text-align:left;display:flex;align-items:center;gap:12px;padding:11px 14px;font-weight:400}
+.paletteList span,.queueItem span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.palette small,.updateBox small{color:#adb1b5}
+.paletteList .current,.paletteList button:hover,#suggest .current{background:#37393c;color:#fff}
+.palette>small{white-space:pre;padding-left:12px}
+.updateBox h2{margin:0 0 6px}
+.updateBox label{display:block;margin:12px 0}
+.updateBox footer{justify-content:flex-end;gap:8px;margin-top:16px}
+.releaseInfo{overflow:auto;max-height:40vh}
+.releaseInfo .go{margin-top:14px}
+.releaseInfo summary{cursor:pointer;color:var(--brand)}
+#linkWait:not([hidden]),.recover,.queueItem{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;background:#282b2d;margin-bottom:5px;font-size:13px}
+#linkText{flex:1}
+#linkWait button,.queueItem button,.recover button{border:0;background:#35383a;padding:5px 10px;color:#cbd2d6;font-size:12px;font-weight:400}
+#queueLine{max-height:112px}
+#queueLine>small{display:block;margin:4px 8px}
+.duration{font-size:12px;color:#999ea3;padding-left:9px}
+#journey .duration{display:inline}
+#journey #stageTitle{display:inline}
+#journey #stageTitle:before{content:"";display:inline-block;width:7px;height:7px;background:var(--brand);border-radius:50%;margin:0 8px 2px 0}
+#journey:has(.duration:not(:empty)) #stageTitle:before{animation:pulse 1.6s ease infinite}
+@keyframes pulse{50%{opacity:.3}}
+.editPrompt{opacity:0;background:none;border:0;color:#afb1b6;font-size:12px;font-weight:400;padding:4px 10px}
+.message.user:hover .editPrompt,.editPrompt:focus-visible{opacity:1}
+.message img{cursor:zoom-in}
+.zoomPic{background:#202123;border:0;width:fit-content;max-width:90vw}
+.zoomPic img{display:block;max-height:76vh;max-width:85vw;margin-bottom:8px}
+#work .message.user{margin-bottom:10px}
+#status{max-height:40px}
+@media(prefers-reduced-motion:reduce){#journey #stageTitle:before{animation:none!important}}
+

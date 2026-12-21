@@ -1,4 +1,4 @@
-const optionsGL={notify:true,background:false,zoom:100,history:6,group:3,...JSON.parse(localStorage.studio||"{}")}
+const optionsGL={notify:true,reopen:true,checkUpdates:false,preview:true,background:false,zoom:100,history:6,group:3,...JSON.parse(localStorage.studio||"{}")}
 function syncGL(){
  document.body.style.zoom=optionsGL.zoom+"%"
  localStorage.studio=JSON.stringify(optionsGL)
@@ -87,7 +87,8 @@ studioGL.oncancel=e=>{if(lockedGL)e.preventDefault()}
 studioGL.onclose=()=>generationGL++
 function settingsGL(){
  titleGL("Рабочая среда")
- for(const [key,name] of [["background","При закрытии свернуть в системный трей и продолжать работу"],["notify","Уведомлять о завершении, когда окно не в фокусе"]]){
+ lineGL(actGL("Обновления GitHub",()=>{studioGL.close();openUpdates()}))
+ for(const [key,name] of [["background","При закрытии свернуть в системный трей и продолжать работу"],["reopen","Восстанавливать проект и последний диалог при запуске"],["notify","Уведомлять о завершении, когда окно не в фокусе"]]){
  const l=elem("label"),c=elem("input");c.type="checkbox";c.checked=optionsGL[key]
  c.onchange=()=>{optionsGL[key]=c.checked;syncGL()};l.append(c," "+name);lineGL(l)
  }
@@ -96,7 +97,7 @@ function settingsGL(){
  s.onchange=()=>{optionsGL[key]=Number(s.value);syncGL()};lineGL(elem("span","",name),s)
  }
  hintGL("Фоновая работа требует открытой вкладки Gemini и работающего компьютера. Для полного выхода используйте меню в трее.")
- hintGL("Desktop 1.0 RC · расширение Edge 0.4.3 · Ctrl+N новый чат · Ctrl+K поиск · Ctrl+V изображение")
+ hintGL("Desktop 1.0 RC2 · расширение Edge 0.4.3 · Ctrl+N новый чат · Ctrl+K поиск · Ctrl+V изображение")
 }
 function memoryGL(){
  titleGL("Память диалога")

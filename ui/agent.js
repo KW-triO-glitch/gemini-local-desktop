@@ -149,12 +149,13 @@ async function ask(text,plain=false){
  while(Date.now()<end){
  await delay(900);guard()
  let r
- try{r=await desktop.chat(plain?"plain":"read","","");readFailures=0}catch(e){guard();if(++readFailures>3)throw e;log("Проверяю связь с Edge · "+readFailures+" из 3. Запрос повторно не отправляется.");await delay(1000*readFailures);continue}
+ try{r=await desktop.chat(plain?"plain":"read","","");readFailures=0}catch(e){guard();if(++readFailures>6)throw e;log("Проверяю связь с Edge · "+readFailures+" из 6. Запрос повторно не отправляется.");await delay(Math.min(3000,750*readFailures));continue}
  check(!r.error,r.error)
  guard()
  if(r.url!==chatUrl){
  check(r.url&&/\/app\/?$/.test(new URL(chatUrl).pathname)&&/\/app\/[\w-]+$/.test(new URL(r.url).pathname),"Диалог изменился")
  chatUrl=r.url
+ if(turn&&/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl)){thread.url=chatUrl;await persist()}
  }
  if(plain&&r.count>start.count&&r.answer&&previewText!==r.answer){previewText=r.answer;const body=elem("div","prose");md(body,r.answer);$("answer").replaceChildren(body)}
  if(r.count<=start.count||r.generating||!r.answer){since=0;continue}
