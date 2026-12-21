@@ -106,14 +106,14 @@ async function approve(rows){
 click("run",async()=>{
  const paths=new Set(chosen),limit=Number($("limit").value),task=$("task").value.trim()
  const readOnly=$("readOnly").checked,verify=!readOnly&&$("verify").checked,git=!readOnly&&$("allowGit").checked,auto=$("autoWrite").checked
- check(root&&task&&Number.isInteger(limit)&&limit>=1&&limit<=60,"Откройте проект, задайте задачу и лимит 1–60")
+ check(root&&task&&Number.isInteger(limit)&&limit>=1&&limit<=120,"Откройте проект, задайте задачу и лимит 1–120")
  check(!(verify||git)||port,"Подключите PowerShell")
  const asksTests=!readOnly&&/(?:пройти|прохождени|пройд|прогони|запусти|выполни|добейся|run|pass)[^.!?]{0,80}(?:тест|tests)|(?:тесты|tests)[^.!?]{0,32}(?:прошли|проходили|pass)/i.test(task)
  if(asksTests&&!verify){tab("tools");throw Error("Для проверки тестов включите «Сборка + тесты» и выберите цели.")}
  if(verify&&(!$("solution").value||!$("suite").value)){tab("tools");throw Error("Выберите решение и проект тестов в Терминале. Запуск без тестов заблокирован.")}
  const needsWrite=!readOnly&&($("requireChange").checked||verify||/исправь|измени(?:ть)?(?:\s|$)|добавь|реализуй|создай|почини|\bfix\b/i.test(task))
  const protect=$("protect").checked||/не (?:изменяй|меняй|трогай)[^.\n]*(?:тест|конфигурац)/i.test(task)
- const deep=$("deep").checked||thread.mode==="plan"||readOnly&&/^(?:@read |@symbol |раздел \d+)|аудит|\baudit\b/im.test(task)
+ const deep=limit>60||$("deep").checked||thread.mode==="plan"||readOnly&&/^(?:@read |@symbol |раздел \d+)|аудит|\baudit\b/im.test(task)
  check(paths.size,"Отметьте файлы проекта слева")
  const required=deep?coverage(task,paths):null
  const prior=deep&&resumeRun?.task===task?resumeRun:null
@@ -150,15 +150,15 @@ click("run",async()=>{
  const map=deep?await projectMap(paths,task):{ranked:[...paths]};const ranked=map.ranked
  if(flow){flow.total=paths.size;flow.groups=map.groups;log("Карта проекта · "+paths.size+" файлов · пропущено при ранжировании "+map.skipped+" · записей памяти "+facts.length);await remember()}
  let prompt=fitPrompt(protocol+(deep?instructions:"")+(readOnly?" Только анализ. Не предлагай запись. Верни итог в summary, writes: [].":""),{task,updates:activeRun.notes,conversation:agentContext(),folders:map.groups,facts,required:flow?.required,resume:prior?handover(flow):null,memory:$("memo").value,git,verify,needsWrite,protectTestsAndConfig:protect,total:paths.size,paths:ranked.slice(0,150)})
- startEvidence();let failures=0,rejections=0,unresolved=false;const written=new Map()
+ const tracker=progressGuardGL();startEvidence();let failures=0,rejections=0,unresolved=false;const written=new Map()
  for(let i=1;i<=limit;i++){
- guard();stepInfo(flow,i,limit);if(flow){flow.step++;progress(flow)}msg("Шаг "+i+" из "+limit+" · ожидаю Gemini");log("Шаг "+i)
+ guard();activeRun.budget={step:i,limit};stepInfo(flow,i,limit);if(flow){flow.step++;progress(flow)}msg("Шаг "+i+" из "+limit+" · ожидаю Gemini");log("Шаг "+i)
  let result,feedback
  try{
  result=await ask(prompt)
  guard()
  if(inbox.length){
- const extra=inbox.splice(0);thread.queued=[];drawQueue()
+ tracker.reset();const extra=inbox.splice(0);thread.queued=[];drawQueue()
  for(const path of additions){paths.add(path);chosen.add(path);indexStamp=""}
  additions.clear();if(flow){flow.selected=[...paths];flow.total=paths.size;flow.scope=await digest(JSON.stringify([...paths].sort()));flow.required=coverage(task,paths)}
  for(const text of extra)thread.messages.push({role:"user",text})
@@ -183,6 +183,7 @@ click("run",async()=>{
  }
  if(!feedback&&!Object.hasOwn(result,"writes")){
  feedback=await inspect(result,paths)
+ if(!feedback.error)tracker.observe(result,feedback)
  check(!feedback.error,feedback.error);if(flow&&feedback.data){await recordReads(flow,feedback.data);for(const d of feedback.data){d.numbered=d.content.split("\n").map((line,i)=>(d.start+i)+" | "+line).join("\n");delete d.content}};if(readOnly)unresolved=false
  }
  }catch(e){
@@ -216,6 +217,7 @@ click("run",async()=>{
  await commitRows(rows);indexStamp="";if(flow)flow.written.push(...rows.map(r=>r.path))
  for(const row of rows){paths.add(row.path);chosen.add(row.path);written.set(row.path,row)}
  await confirmDisk(written.values())
+ tracker.reset();activeRun.touched=[...written.keys()]
  if(flow){flow.pending=null;flow.selected=[...paths];flow.scope=await digest(JSON.stringify([...paths].sort()));flow.failure=verify?"Файлы записаны, результат сборки и тестов ещё не подтверждён":null;await remember()}
  }catch(e){evidence(0,"Не подтверждено","fail");throw e}
  unresolved=false;rejections=0;render()
@@ -232,11 +234,22 @@ click("run",async()=>{
  evidence(2,r.stats?"Прошло "+r.stats.passed+" из "+r.stats.total:"Нет отчёта",r.code===0?"ok":"fail")
  }
  }catch(e){evidence(stage==="test"?2:1,stopped?"Остановлено":"Не подтверждено","fail");throw e}
+ log("Проверка · "+(stage==="build"?"Сборка":"Тесты")+" · "+(r.code===0?"успешно":"ошибка"))
  if(r.code!==0){
  if(flow){flow.failure=stage+" · код "+r.code+" · перечитай затронутые файлы и проверь причину";flow.plan=flow.plan.map(p=>({title:p.title}));flow.ranges=[]};failures++
  log("Не прошла проверка "+stage+". Попытка "+failures)
  check(failures<=3,"Проверки не пройдены после трёх исправлений")
- feedback={stage,diagnostics:diagnoseGL(r),code:r.code,output:r.output,instruction:"Изменения записаны, проверка не прошла. Прочти файлы заново и исправь причину."}
+ await confirmDisk(written.values())
+ const context=[]
+ for(const [path,row] of [...written].slice(-4)){
+ const lines=row.value.split("\n"),old=(row.old||"").split("\n")
+ let first=0
+ while(first<lines.length&&lines[first]===old[first])first++
+ const start=Math.max(0,Math.min(first,lines.length-1)-4)
+ context.push({path,start:start+1,content:lines.slice(start,start+10).join("\n").slice(0,1200)})
+ }
+ log("Повторная проверка · сверены записанные файлы, подготовлен контекст ошибки")
+ feedback={stage,context,attempt:failures,remainingRepairs:4-failures,changed:[...written.keys()],diagnostics:diagnoseGL(r),code:r.code,output:r.output,instruction:"Изменения записаны, проверка не прошла. Прочти файлы заново и исправь причину."}
  }
  }
  if(!feedback){
@@ -258,10 +271,13 @@ click("run",async()=>{
  feedback=flow?{...feedback,applied:false,instruction:"Шаг отклонён. Следуй текущему stage. Для research используй read и done, для draft — writes и summary, для review — новый read и review. Записи на этом шаге нет."}:{...feedback,applied:false,alreadyWritten:[...written.keys()],instruction:"Этот шаг НИЧЕГО не записал. Не заявляй об успехе. Верни исправленный JSON, укажи path для каждого элемента. Если требуется, перечитай файл.",example:{writes:[{path:"src/Example.cs",edits:[{find:"точный фрагмент",replace:"замена"}]}]}}
  }
  await remember()
+ if(tracker.stalled){activeRun.paused=!!flow;throw Error("Повторяются действия без новых данных. Уточните цель или выберите другие файлы.")}
  const beforeReview=flow&&$("separateReview").checked&&readOnly&&flow.candidate&&!flow.reviewPaused
  if(flow&&(pauseRequested||beforeReview||($("checkpoint").checked&&i%12===0&&i<limit))){if(beforeReview)flow.reviewPaused=true;activeRun.paused=true;throw Error("План сохранён. Можно продолжить здесь или подключить новый чат.")}
+ if(limit-i<=4)feedback.budgetHint="Осталось "+(limit-i)+" шагов. Заверши обязательные проверки. Не заявляй об успехе без доказательств."
  prompt="Продолжай по протоколу JSON. Осталось ответов: "+(limit-i)+". Результат приложения:\n"+JSON.stringify(flow?{progress:compactState(flow,i),feedback}:feedback)
  }
+ if(flow)activeRun.paused=true
  throw Error("Лимит шагов. Проверьте записанные изменения и результаты.")
  }catch(e){activeRun.state=activeRun.paused?"Пауза":stopped?"Остановлено":"Не завершено";activeRun.events.push(e.message);const draft=flow?.candidate?.summary||flow?.sections.join("\n\n");if(draft&&!flow.finished)activeRun.summary="## Черновик без итоговой проверки\n\n"+draft;$("answer").textContent=activeRun.state+" · "+e.message;throw e}
  finally{

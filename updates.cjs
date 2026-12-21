@@ -25,6 +25,18 @@ function latest(rows,includeRC){
  }
  return result
 }
+async function unpack(archive,hash,base,v){
+ const fs=require("fs"),path=require("path")
+ if(!parts(v))throw Error("Некорректная версия")
+ const folder=await fs.promises.mkdtemp(path.join(base,"Gemini-"+v+"-"))
+ const exe=path.join(folder,"release-"+v.replace(/\.0-rc\./,"-rc"),"Gemini Local Desktop.exe")
+ await require("util").promisify(require("child_process").execFile)(
+ path.join(process.env.SystemRoot,"System32","WindowsPowerShell","v1.0","powershell.exe"),
+ ["-NoProfile","-NonInteractive","-File",path.join(__dirname,"unpack.ps1")],
+ {windowsHide:true,timeout:180000,env:{...process.env,GL_STAGE:folder,GL_ARCHIVE:archive,GL_SHA:hash}})
+ if(!(await fs.promises.stat(exe)).isFile())throw Error("Отсутствует приложение")
+ return exe
+}
 function installHandlers(win){
  const {ipcMain,shell,dialog,net}=require("electron")
  const {createHash,randomUUID}=require("crypto"),fs=require("fs"),path=require("path")
@@ -37,15 +49,15 @@ function installHandlers(win){
  release=latest(await res.json(),!!rc)
  return {current:version,release}
  })
- ipcMain.handle("download",async(_,requested)=>{
+ ipcMain.handle("download",async(_,requested,stage=false)=>{
  const item=release
- if(!item||item.version!==requested||downloading)throw Error("Проверьте версию ещё раз")
+ if(!item?.newer||item.version!==requested||downloading)throw Error("Проверьте версию ещё раз")
  downloading=true
  let temporary
  try{
- const dest=await dialog.showSaveDialog(win,{defaultPath:item.name,filters:[{name:"ZIP",extensions:["zip"]}]})
+ const dest=stage===true?{filePath:path.join(require("electron").app.getPath("downloads"),item.name)}:await dialog.showSaveDialog(win,{defaultPath:item.name,filters:[{name:"ZIP",extensions:["zip"]}]})
  if(dest.canceled)return false
- if(!dest.filePath.toLowerCase().endsWith(".zip")||fs.existsSync(dest.filePath))throw Error("Выберите новое имя с расширением .zip")
+ if(stage!==true&&(!dest.filePath.toLowerCase().endsWith(".zip")||fs.existsSync(dest.filePath)))throw Error("Выберите новое имя с расширением .zip")
  const res=await net.fetch(item.url,{credentials:"omit",signal:AbortSignal.timeout(300000)})
  if(!res.ok||!res.body)throw Error("Не удалось получить архив")
  temporary=path.join(path.dirname(dest.filePath),randomUUID()+".partial")
@@ -57,9 +69,13 @@ function installHandlers(win){
  hash.update(chunk);done(null,chunk)
  }}),fs.createWriteStream(temporary,{flags:"wx"}))
  if(size!==item.size||hash.digest("hex")!==item.hash.toLowerCase())throw Error("Контрольная сумма не совпадает. Архив отклонён.")
+ if(stage===true){
+ const exe=await unpack(temporary,item.hash,path.dirname(dest.filePath),item.version)
+ shell.showItemInFolder(exe);return exe
+ }
  await fs.promises.copyFile(temporary,dest.filePath,fs.constants.COPYFILE_EXCL)
  return true
  }finally{downloading=false;if(temporary)await fs.promises.unlink(temporary).catch(()=>{})}
  })
 }
-module.exports={installHandlers,latest,compare,api}
+module.exports={unpack,installHandlers,latest,compare,api}

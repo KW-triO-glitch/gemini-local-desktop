@@ -88,7 +88,7 @@ module.exports=async(win,app)=>{
  ask=async p=>{prompts.push(p);return queue.shift()||{writes:[]}}
  $("limit").value=6
  await $("run").onclick()
- const interrupted=project.runs[0].state==="Не завершено"
+ const interrupted=project.runs[0].state==="Пауза"&&project.runs[0].paused===true
  await selectProject(root.dir)
  const resume=Array.from($("runs").querySelectorAll("button")).find(b=>b.textContent==="Продолжить")
  if(!resume)throw Error("No checkpoint "+$("status").textContent)

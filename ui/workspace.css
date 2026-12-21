@@ -36,4 +36,10 @@
 #work .message.user{margin-bottom:10px}
 #status{max-height:40px}
 @media(prefers-reduced-motion:reduce){#journey #stageTitle:before{animation:none!important}}
-
+.runCard{box-sizing:border-box;display:grid;gap:8px;margin:12px auto;padding:14px 16px;width:100%;max-width:760px;background:#ffffff06;border:1px solid #ffffff19;border-radius:14px;font-size:13px;overflow-wrap:anywhere}
+.runTitle{display:flex;align-items:center;justify-content:space-between}
+.runTitle span,.runCard small{color:#a7afbb;font-variant-numeric:tabular-nums}
+.runCard progress{width:100%;height:4px;accent-color:#81cfb3}
+.runCard details>*{display:block;text-align:left;overflow-wrap:anywhere}
+.runCard summary{cursor:pointer;color:#96d6c3}
+.runAction{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

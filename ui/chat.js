@@ -177,6 +177,7 @@ function paintMessages(){
  row.append(elem("div","bubble",m.text))
  }else{
  row.append(elem("b","author","✦  Gemini"))
+ if(m.budget)row.append(runCardGL(m))
  if(m.actions?.length){
  const d=elem("details","timeline");d.append(elem("summary","",m.actions.length+" действий · показать ход работы"),elem("div","",m.actions.join("\n")));row.append(d)
  }
@@ -304,6 +305,7 @@ async function prepareBridge(){
 }
 function activeTurnUI(){$("question").textContent="";$("log").textContent=""}
 function beginTurn(task){
+ $("liveActivity")?.remove()
  $("recovery")?.remove()
  additions.clear();$("suggest").hidden=true
  $("answer").hidden=false;$("answer").replaceChildren()
@@ -320,10 +322,10 @@ async function endTurn(text,run){
  if(!turn)return
  if(/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl))thread.url=chatUrl
  const actions=(run?.events||[]).filter(s=>!/^Шаг \d+$|^Отправлено/.test(s))
- thread.messages.push({role:"model",text,request:turn.text,actions,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
+ thread.messages.push({role:"model",text,request:turn.text,actions,budget:run?.budget,touched:run?.touched,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
  thread.scroll=Number.MAX_SAFE_INTEGER
  thread.time=Date.now()
- thread.inFlight=false;stopTimerGL();notifyGL(run,text)
+ $("liveActivity")?.remove();thread.inFlight=false;stopTimerGL();notifyGL(run,text)
  turn=null;prepared=false
  $("task").placeholder="Напишите сообщение…";$("run").textContent="Отправить　↑"
  if(inbox.length&&(run||stopped||!text||text.startsWith("Ответ не получен"))){$("task").value=[...inbox,$("task").value].filter(Boolean).join("\n");inbox=[]}
@@ -339,6 +341,7 @@ async function plainChat(text,draft="",queued=false){
  check(text||pictures.length,"Введите сообщение")
  await connectGL()
  check(queued||$("task").value.trim()===text,"Текст изменился. Нажмите Enter ещё раз.")
+ if(queued&&(inbox[0]!==text||stopped))return
  $("mode").disabled=true;running=true;stopped=false;chatUrl="";$("stop").disabled=false
  if(queued){if(inbox[0]!==text||stopped)return;inbox.shift();draft=$("task").value}
  beginTurn(text||"Опиши изображение.")

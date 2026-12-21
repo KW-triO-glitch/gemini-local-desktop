@@ -4,6 +4,7 @@ function log(text){
  if(activeRun&&/^(Чтение |Поиск |Символ |Проверены ссылки|Шаг отклонён|План принят|Повторная проверка|Тесты ·)/.test(text))$("nextStep").textContent=text.slice(0,170)
  if(activeRun)activeRun.events.push(String(text).slice(0,2000));el.textContent+="\n"+new Date().toLocaleTimeString()+"  "+text
  el.scrollTop=el.scrollHeight
+ if(activeRun)showActivityGL(activeRun)
 }
 $("all").onchange=()=>{
  chosen.clear()
@@ -145,7 +146,7 @@ async function ask(text,plain=false){
  let previewText="",prev="",since=0,readFailures=0
  awaitingGemini=true
  try{
- const end=Date.now()+240000
+ const end=Date.now()+(activeRun?.budget?.limit>60?480000:240000)
  while(Date.now()<end){
  await delay(900);guard()
  let r

@@ -12,6 +12,7 @@ module.exports=async(win,app)=>{
  $("task").value="Исправь сложение"
  await connectGL()
  await $("run").onclick()
+ if(!document.querySelector(".runCard")||!thread.messages.at(-1)?.touched?.includes("Calculator.cs"))throw Error("Missing activity summary")
  return {status:$("status").textContent,log:$("log").textContent,file:await read(files.get("Calculator.cs")),test:$("terminal").textContent.slice(-180)}
  })()`)
  save(report)

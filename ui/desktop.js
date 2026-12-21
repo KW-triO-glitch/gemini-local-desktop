@@ -42,7 +42,7 @@ async function connectGL(){
  const linked=await desktop.connected()
  if(!linked)await desktop.edge(true)
  $("linkWait").hidden=false
- let reopened=!linked
+ let reopened=!linked,stableUrl=""
  for(let i=0;i<70;i++){
  if(cancelLink)throw Error("Подключение отменено. Запрос не отправлен.")
  if(await desktop.connected()){
@@ -51,6 +51,7 @@ async function connectGL(){
  if(r.error)throw Error(r.error)
  if((r.version!==4&&!r.error)||r.ready&&r.url&&!r.url.includes("#gl-desktop-")){
  if(cancelLink)break
+ if(r.version===4&&reopened&&stableUrl!==r.url){stableUrl=r.url;await delay(600);continue}
  if(r.model&&!thread?.model)$("modelPicker").textContent=r.model
  return
  }
@@ -63,7 +64,7 @@ async function connectGL(){
  })().finally(()=>{connectingGL=null;$("linkWait").hidden=true})
  return connectingGL
 }
-$("edge").onclick=async()=>{try{if(await desktop.connected())return msg("Gemini подключён. Можно писать в чат.");await connectGL()}catch(e){msg(e.message)}}
+$("edge").onclick=async()=>{try{await connectGL();msg("Gemini подключён. Можно писать в чат.")}catch(e){msg(e.message)}}
 async function connection(){
  const ok=await desktop.connected()
  if(typeof updateWelcome==="function")updateWelcome(ok)

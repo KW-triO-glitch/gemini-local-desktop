@@ -1,5 +1,6 @@
 async function startWorkspace(){
  const last=localStorage.lastSpace
+ if(optionsGL.autoLink)connectGL().catch(e=>msg(e.message))
  busy=true
  try{
  if(optionsGL.reopen&&last&&(await desktop.recent()).includes(last)){
@@ -138,7 +139,7 @@ updateButton.id="updateButton";$("standalone").after(updateButton)
 iconRC(updateButton,"M20 10a8 8 0 1 0-2 8 M20 4v6h-6")
 const updateBox=elem("dialog","updateBox"),updateInfo=elem("p"),releaseInfo=elem("div","releaseInfo")
 const updateCheck=button("Проверить",()=>checkReleases(false)),openReleases=button("Открыть GitHub",()=>desktop.releases())
-updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC2"))
+updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC3"))
 for(const [key,text] of [["preview","Включать предварительные версии"],["checkUpdates","Проверять GitHub при запуске"]]){
  const l=elem("label"),c=elem("input");c.type="checkbox";c.checked=optionsGL[key]
  c.onchange=()=>{optionsGL[key]=c.checked;syncGL();if(key==="preview")checkReleases(false)}
@@ -169,16 +170,73 @@ async function checkReleases(quiet){
  releaseInfo.append(d)
  if(r.newer){
  const download=button("Скачать ZIP · "+Math.ceil(r.size/1048576)+" МБ",async()=>{
- download.disabled=updateCheck.disabled=true
+ stage.disabled=download.disabled=updateCheck.disabled=true
  updateInfo.textContent="Загружаю и сверяю SHA-256…"
  try{updateInfo.textContent=await desktop.download(r.version)?"Архив проверен. Закройте приложение и распакуйте ZIP в новую папку.":"Сохранение отменено."}
  catch(e){updateInfo.textContent=e.message}
- finally{download.disabled=updateCheck.disabled=false}
+ finally{stage.disabled=download.disabled=updateCheck.disabled=false}
  })
- download.className="go";releaseInfo.append(download)
+ const stage=button("Подготовить обновление",async()=>{
+ stage.disabled=download.disabled=updateCheck.disabled=true
+ updateInfo.textContent="Проверяю архив и распаковываю в новую папку в Загрузках…"
+ try{
+ const exe=await desktop.download(r.version,true)
+ updateInfo.textContent="Готово. Закройте Desktop, включая трей, и запустите выделенный файл. Старая версия сохранена. "+exe
+ }catch(e){updateInfo.textContent="Не удалось подготовить выпуск. Попробуйте скачать ZIP вручную. "+e.message}
+ finally{stage.disabled=download.disabled=updateCheck.disabled=false}
+ })
+ download.className="go";releaseInfo.append(stage,download)
  }
  }catch(e){updateInfo.textContent="Не удалось проверить GitHub. "+e.message}
  finally{checking=false;updateCheck.disabled=false;updateBox.querySelectorAll("input").forEach(i=>i.disabled=false)}
 }
 if(optionsGL.checkUpdates)chatReady.then(()=>checkReleases(true))
 
+function progressGuardGL(){
+ const recent=[]
+ return {
+ stalled:false,
+ reset(){recent.length=0;this.stalled=false},
+ observe(request,reply){
+ const tool=["search","list","read","symbol","related","git"].find(k=>Object.hasOwn(request,k))
+ if(!tool)return
+ const key=JSON.stringify([tool,request[tool],offset(request),reply])
+ const n=recent.filter(k=>k===key).length
+ recent.push(key);if(recent.length>6)recent.shift()
+ if(n>=2){
+ reply.strategy="Нет новых данных. Смени запрос, диапазон строк или инструмент. При достаточных данных перейди к следующей части плана."
+ log("Повтор · предлагаю другой способ поиска")
+ }
+ this.stalled=n>=3
+ }
+ }
+}
+function runCardGL(run,live=false){
+ const box=elem("section","runCard"),{step,limit}=run.budget
+ const actions=run.events||run.actions||[]
+ const title=elem("div","runTitle")
+ title.append(elem("b","",live?"В работе":"Ход задачи"),elem("span","",step+" / "+limit+" шагов"))
+ const meter=elem("progress");meter.value=step;meter.max=limit
+ box.append(title,meter)
+ const counts=[["Чтение","прочитано фрагментов"],["Поиск","поисков"],["Шаг отклонён","отклонено"]].map(([key,label])=>{
+ const n=actions.filter(a=>a.startsWith(key)).length
+ return n?label+" · "+n:""
+ }).filter(Boolean)
+ if(counts.length)box.append(elem("small","",counts.join("    /    ")))
+ if(live){
+ const last=actions.filter(a=>!/^(Отправлено|Шаг \d+$)/.test(a)).at(-1)
+ box.append(elem("div","runAction",last?.slice(0,160)||"Изучаю задачу…"))
+ }else if(run.touched?.length){
+ const d=elem("details");d.open=run.touched.length<=4
+ d.append(elem("summary","","Записано файлов · "+run.touched.length))
+ for(const p of run.touched)d.append(files.has(p)?jumpLink(p,1):elem("div","",p))
+ box.append(d)
+ }
+ return box
+}
+function showActivityGL(run){
+ if(!run.budget)return
+ const box=runCardGL(run,true);box.id="liveActivity"
+ if($("liveActivity"))$("liveActivity").replaceWith(box)
+ else $("answer").before(box)
+}

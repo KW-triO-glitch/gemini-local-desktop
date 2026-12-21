@@ -2,8 +2,8 @@ param([switch]$Rollback,[switch]$VerifyOnly,[switch]$LocalOnly)
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'Gemini Local Desktop'
 $name='Gemini Local Desktop.exe'
-$src=Join-Path $PSScriptRoot 'release-1.0-rc2'
-$manifest=Join-Path $PSScriptRoot 'release-1.0-rc2.sha256.json'
+$src=Join-Path $PSScriptRoot 'release-1.0-rc3'
+$manifest=Join-Path $PSScriptRoot 'release-1.0-rc3.sha256.json'
 function Test-ReleaseFiles([string]$Folder){
  $list=Get-Content -LiteralPath $manifest -Raw -Encoding UTF8|ConvertFrom-Json
  if(!$list.Count){throw 'Empty release'}
@@ -27,14 +27,14 @@ if($Rollback){
  if($VerifyOnly){Write-Output 'Release verified';return}
  $dest=$src
  if(!$LocalOnly){
-  $dest=Join-Path $base ('1.0-rc2-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+  $dest=Join-Path $base ('1.0-rc3-'+[guid]::NewGuid().ToString('N').Substring(0,8))
   New-Item -ItemType Directory -Path $dest -Force|Out-Null
   Get-ChildItem -LiteralPath $src -Force|ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $dest -Recurse -Force }
   Test-ReleaseFiles $dest
  }
 }
 if(!$LocalOnly){
- $old=if(Test-Path -LiteralPath $links[0]){$ws.CreateShortcut($links[0]).TargetPath}else{Join-Path $PSScriptRoot 'release-1.0-rc1\Gemini Local Desktop.exe'}
+ $old=if(Test-Path -LiteralPath $links[0]){$ws.CreateShortcut($links[0]).TargetPath}else{Join-Path $PSScriptRoot 'release-1.0-rc2\Gemini Local Desktop.exe'}
  if($old -and (Test-Path -LiteralPath $old) -and (Split-Path $old) -ne $dest){Split-Path $old|Set-Content -LiteralPath $previous -Encoding UTF8}
 }
 foreach($file in $links){

@@ -9,18 +9,29 @@ const asset=v=>{
 }
 const rc=asset("1.0.0-rc.11")
 assert(compare("1.0.0","1.0.0-rc.11")>0)
-assert(compare("1.0.0-rc.11","1.0.0-rc.2")>0)
+assert(compare("1.0.0-rc.11","1.0.0-rc.3")>0)
 assert.equal(latest([rc],false),null)
 assert.equal(latest([rc,{...asset("2.0.0"),draft:true}],true).version,"1.0.0-rc.11")
 const fake=asset("9.0.0");fake.assets[0].browser_download_url="https://invalid.example/test"
 assert.equal(latest([fake],true),null)
 ;(async()=>{
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc2/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc3/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  try{
  const w=await app.firstWindow(),errors=[]
  w.setDefaultTimeout(10000);w.on("pageerror",e=>errors.push(String(e)))
  await w.waitForSelector('body[data-ready="yes"]')
  console.log(data)
+ assert(await w.evaluate(()=>{
+ const tracker=progressGuardGL()
+ for(let i=0;i<4;i++){
+ const reply={hits:[]}
+ tracker.observe({search:"foo"},reply)
+ if(!!reply.strategy!==(i>=2)||tracker.stalled!==(i===3))return false
+ }
+ tracker.reset()
+ const card=runCardGL({budget:{step:70,limit:120},actions:["Чтение a"],touched:["a.cs"]})
+ return !tracker.stalled&&card.textContent.includes("70 / 120")&&card.textContent.includes("a.cs")&&$("limit").max==="120"
+ }))
  if(process.env.GL_CHECK_GITHUB){
  const info=await w.evaluate(()=>desktop.updates(true))
  assert(info.release?.version);console.log("Live GitHub",info.current,info.release.version)
