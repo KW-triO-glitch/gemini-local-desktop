@@ -134,6 +134,7 @@ function showThread(t){
  if(!space)t.mode="talk"
  if(t.mode==="auto")t.mode="edit"
  if(t.inFlight){t.interrupted=true;t.inFlight=false}
+ if(t.nextTask){t.draft=[t.nextTask,t.draft].filter(Boolean).join("\n");t.nextTask=""}
  if(t.queued?.length){t.draft=[...t.queued,t.draft].filter(Boolean).join("\n");t.queued=[]}
  setMode(t.mode||"talk");$("chatName").textContent=t.title
  $("modelPicker").textContent=t.model||"Выбор модели"
@@ -187,7 +188,9 @@ function paintMessages(){
  const body=elem("div","prose");md(body,m.text);row.append(body)
  if(m.steps?.length){const d=elem("details","timeline");d.append(elem("summary","","План · "+m.steps.length+" пунктов"),elem("div","",m.steps.join("\n")));row.append(d)}
  if(m.status)row.append(elem("div","outcome",m.status))
+ if(m.baseline)row.append(elem("small","","До правок · "+m.baseline.stage+" · код "+m.baseline.code))
  if(m.proof?.length&&m.packets?.length)row.append(elem("small","",m.proof.join(" · ")))
+ if(m.packets?.length>1)row.append(button("Откатить всю задачу",()=>undoTask8(m)))
  for(const id of m.packets||[])packetCard(row,id)
  const bar=elem("footer")
  bar.append(button("Копировать",()=>navigator.clipboard.writeText(m.text)),button("В черновик",()=>{if(!busy){$("task").value=[$("task").value,m.request].filter(Boolean).join("\n");$("task").dispatchEvent(new Event("input"));$("task").focus()}}))
@@ -210,7 +213,7 @@ async function packetCard(row,id){
  const plus=diff.reduce((a,v)=>a+(v.added?v.count:0),0),minus=diff.reduce((a,v)=>a+(v.removed?v.count:0),0)
  add+=plus;del+=minus
  part.append(elem("summary","",item.path+"   +"+plus+"  −"+minus),pre)
- part.ontoggle=()=>{if(part.open&&!pre.childElementCount)drawDiff(item,pre)}
+ part.append(button("Вернуть этот файл",()=>undoFile8(id,item.path)));part.ontoggle=()=>{if(part.open&&!pre.childElementCount)drawDiff(item,pre)}
  d.append(part)
  }
  h.textContent="Файлов в пакете · "+b.rows.length+"     +"+add+"  −"+del
@@ -301,7 +304,7 @@ async function prepareBridge(){
  }
  chatUrl=wanted
  guard()
- if(thread.model){check(state.controls,"Обновите расширение до 0.4.3");const chosenModel=await desktop.chat("model",wanted,thread.model);guard();check(chosenModel.model===thread.model,chosenModel.error||"Модель не подтверждена")}
+ if(thread.model&&thread.model!==state.model){check(state.controls,"Обновите расширение до 0.4.4");const chosenModel=await desktop.chat("model",wanted,thread.model).catch(e=>({error:e.message}));guard();if(chosenModel.model!==thread.model){check(confirm("Не удалось включить "+thread.model+". Продолжить с текущим выбором Edge для этого чата?"),"Отправка отменена. Выберите модель в Edge.");thread.model="";$("modelPicker").textContent="Выбор Edge";await persist()}}
  }else check(!turn.images.length&&thread.mode!=="talk"&&!thread.url,"Обновите расширение Gemini Local в edge://extensions")
  for(const [i,img] of turn.images.entries()){try{await interact("image",img)}catch(e){throw Error("Вложение "+(i+1)+" не подтверждено. Сообщение не отправлено. "+e.message)}}
  if(turn.images.length)await delay(1600)
@@ -326,13 +329,14 @@ async function endTurn(text,run){
  if(!turn)return
  if(/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl))thread.url=chatUrl
  const actions=(run?.events||[]).filter(s=>!/^Шаг \d+$|^Отправлено/.test(s))
- thread.messages.push({role:"model",id:crypto.randomUUID(),replyTo:turn.id,text,request:turn.text,actions,budget:run?.budget,touched:run?.touched,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
+ thread.messages.push({role:"model",id:crypto.randomUUID(),replyTo:turn.id,text,request:turn.text,actions,budget:run?.budget,baseline:run?.baseline,touched:run?.touched,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
  thread.scroll=Number.MAX_SAFE_INTEGER
  thread.time=Date.now()
  $("liveActivity")?.remove();thread.inFlight=false;stopTimerGL();notifyGL(run,text)
  turn=null;prepared=false
  $("task").placeholder="Напишите сообщение…";$("run").textContent="Отправить　↑"
  if(inbox.length&&(run||stopped||!text||text.startsWith("Ответ не получен"))){$("task").value=[...inbox,$("task").value].filter(Boolean).join("\n");inbox=[]}
+ if(thread.nextTask){$("task").value=[thread.nextTask,$("task").value].filter(Boolean).join("\n");thread.nextTask="";resizeRC()}
  $("queueLine").textContent="";thread.draft=$("task").value;thread.queued=[...inbox]
  const follow=nearBottom();const oldScroll=$("work").scrollTop
  await persist();paintMessages();deliveryUI(thread)
@@ -372,7 +376,9 @@ $("run").onclick=async()=>{
  if(!canSendGL())return
  if(input==="/test"||input==="/undo"){if(!root)return msg("Откройте проект");$(input==="/test"?"cmdtest":"undo").click();return}
  if(/^\/(plan|review)\s/.test(input)){setMode(input.startsWith("/plan")?"plan":"read");$("task").value=input.replace(/^\/\w+\s+/,"")}
- if(thread.mode!=="talk"&&!(thread.mode==="read"&&!chosen.size&&!resumeRun&&space)){
+ if(["edit","auto"].includes(thread.mode)&&audit8(input)){setMode("read");msg("Для проверки включено только чтение.")}
+ if(thread.mode!=="talk"&&space&&!chosen.size&&!resumeRun&&input){await suggestScope8();return}
+ if(thread.mode!=="talk"){
  if(!space||!root||root.dir!==space){msg("Выберите проект слева или режим «Общение»");return}
  if(!input&&pictures.length)$("task").value="Изучи вложенное изображение в контексте проекта."
  return runAgent()
@@ -460,7 +466,7 @@ async function loadModels(){
  try{
  await connectGL()
  const r=await desktop.chat("read","","")
- check(r.controls,"В Edge перезагрузите Gemini Local до версии 0.4.3.")
+ check(r.controls,"В Edge перезагрузите Gemini Local до версии 0.4.4.")
  check(r.ready&&!r.generating,"Дождитесь загрузки чата и завершения ответа.")
  const result=await desktop.chat("models",r.url,"")
  check(result.models?.length,result.error||"Выберите модель вручную в Edge. Меню не распознано.")

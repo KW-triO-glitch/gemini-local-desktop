@@ -60,7 +60,7 @@ async function connectGL(){
  $("linkText").textContent=i<12?"Подключаю Gemini…":"Ожидаю вкладку. Проверьте вход в Edge."
  await delay(350)
  }
- throw Error(cancelLink?"Подключение отменено":"Нет связи. Проверьте вход в Gemini и версию расширения 0.4.3. Нажмите значок Gemini Local в пустой вкладке Gemini.")
+ throw Error(cancelLink?"Подключение отменено":"Нет связи. Проверьте вход в Gemini и версию расширения 0.4.4. Нажмите значок Gemini Local в пустой вкладке Gemini.")
  })().finally(()=>{connectingGL=null;$("linkWait").hidden=true})
  return connectingGL
 }

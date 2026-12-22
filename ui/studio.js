@@ -98,7 +98,7 @@ function settingsGL(){
  s.onchange=()=>{optionsGL[key]=Number(s.value);syncGL()};lineGL(elem("span","",name),s)
  }
  hintGL("Фоновая работа требует открытой вкладки Gemini и работающего компьютера. Для полного выхода используйте меню в трее.")
- hintGL("Desktop 1.0 RC5 · расширение Edge 0.4.3 · Ctrl+N новый чат · Ctrl+K поиск · Ctrl+V изображение")
+ hintGL("Desktop 1.0 RC8 · расширение Edge 0.4.4 · Ctrl+N новый чат · Ctrl+K поиск · Ctrl+V изображение")
 }
 function memoryGL(){
  titleGL("Память диалога")

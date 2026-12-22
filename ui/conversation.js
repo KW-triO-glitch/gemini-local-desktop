@@ -16,6 +16,7 @@ function canSendGL(){
 async function sendOnceGL(text,plain){
  const owner=thread
  check(!owner.pendingSend,"Есть неподтверждённое сообщение")
+ if(activeRun){guard();if(activeRun.transmitted+text.length>activeRun.maxChars){activeRun.paused=!!activeRun.flow;throw Error("Лимит передаваемого текста исчерпан.")}activeRun.transmitted+=text.length}
  const filled=await interact("fill",text)
  await delay(650);guard()
  const ticket={schema:1,id:crypto.randomUUID(),threadId:owner.id,turnId:turn?.id,url:chatUrl,count:filled.count,plain,phase:"unknown",time:Date.now()}
@@ -142,7 +143,7 @@ function applyThemeGL(){document.body.classList.toggle("dayGL",optionsGL.theme==
 applyThemeGL();matchMedia("(prefers-color-scheme:light)").onchange=applyThemeGL
 function setupGL(){
  const d=sheetGL("Подключение Gemini"),info=elem("p","","Проверяю связь…")
- d.append(info,elem("p","","1. Войдите в Google в Edge.\n2. В edge://extensions включите расширение Gemini Local 0.4.3 и зарегистрируйте мост по инструкции из комплекта.\n3. Проверьте соединение. Проект можно открыть позже."),button("Войти в Google",()=>desktop.edge(false)),button("Проверить соединение",async()=>{
+ d.append(info,elem("p","","1. Войдите в Google в Edge.\n2. В edge://extensions включите расширение Gemini Local 0.4.4 и зарегистрируйте мост по инструкции из комплекта.\n3. Проверьте соединение. Проект можно открыть позже."),button("Войти в Google",()=>desktop.edge(false)),button("Проверить соединение",async()=>{
  if(busy)return
  info.textContent="Ожидаю Gemini…";busy=true
  try{await connectGL();const s=await desktop.chat("read","","");info.textContent=s.version===4&&s.ready?"Вкладка Gemini, расширение и мост отвечают. "+(s.dirty?"В Edge есть черновик.":"Можно начинать."):"Проверьте версию расширения и вход."}catch(e){info.textContent=e.message}finally{busy=false}

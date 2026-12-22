@@ -140,7 +140,7 @@ updateButton.id="updateButton";$("standalone").after(updateButton)
 iconRC(updateButton,"M20 10a8 8 0 1 0-2 8 M20 4v6h-6")
 const updateBox=elem("dialog","updateBox"),updateInfo=elem("p"),releaseInfo=elem("div","releaseInfo")
 const updateCheck=button("Проверить",()=>checkReleases(false)),openReleases=button("Открыть GitHub",()=>desktop.releases())
-updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC5"))
+updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC8"))
 for(const [key,text] of [["preview","Включать предварительные версии"],["checkUpdates","Проверять GitHub при запуске"]]){
  const l=elem("label"),c=elem("input");c.type="checkbox";c.checked=optionsGL[key]
  c.onchange=()=>{optionsGL[key]=c.checked;syncGL();if(key==="preview")checkReleases(false)}
@@ -208,7 +208,7 @@ function progressGuardGL(){
  reply.strategy="Нет новых данных. Смени запрос, диапазон строк или инструмент. При достаточных данных перейди к следующей части плана."
  log("Повтор · предлагаю другой способ поиска")
  }
- this.stalled=n>=3
+ this.stalled=n>=3||recent.length===6&&recent.slice(0,3).every((k,i)=>k===recent[i+3])
  }
  }
 }
@@ -223,6 +223,7 @@ function runCardGL(run,live=false){
  const n=actions.filter(a=>a.startsWith(key)).length
  return n?label+" · "+n:""
  }).filter(Boolean)
+ if(live&&run.maxChars)counts.push("текст · "+Math.ceil(run.transmitted/1000)+" / "+Math.ceil(run.maxChars/1000)+" тыс. знаков")
  if(counts.length)box.append(elem("small","",counts.join("    /    ")))
  if(live){
  const last=actions.filter(a=>!/^(Отправлено|Шаг \d+$)/.test(a)).at(-1)

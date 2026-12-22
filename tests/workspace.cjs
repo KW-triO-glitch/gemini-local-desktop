@@ -9,18 +9,26 @@ const asset=v=>{
 }
 const rc=asset("1.0.0-rc.11")
 assert(compare("1.0.0","1.0.0-rc.11")>0)
-assert(compare("1.0.0-rc.11","1.0.0-rc.5")>0)
+assert(compare("1.0.0-rc.11","1.0.0-rc.8")>0)
 assert.equal(latest([rc],false),null)
 assert.equal(latest([rc,{...asset("2.0.0"),draft:true}],true).version,"1.0.0-rc.11")
 const fake=asset("9.0.0");fake.assets[0].browser_download_url="https://invalid.example/test"
 assert.equal(latest([fake],true),null)
 ;(async()=>{
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc5/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc8/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  try{
  const w=await app.firstWindow(),errors=[]
  w.setDefaultTimeout(10000);w.on("pageerror",e=>errors.push(String(e)))
  await w.waitForSelector('body[data-ready="yes"]')
  console.log(data)
+ assert(await w.evaluate(()=>{
+ const rows=[{path:"a.cs",old:"old\nline\nold2",value:"new\nline\nnew2"},{path:"b.cs",old:null,value:"create"}]
+ selectPatch8(rows)
+ const boxes=$("patch8").querySelectorAll('input')
+ boxes[2].click();boxes[3].click();applyPatch8(rows)
+ $("patch8").remove()
+ return rows.length===1&&rows[0].value==="new\nline\nold2"&&audit8("Проверь проект")&&!audit8("Проверь и исправь ошибки")
+ }))
  assert(await w.evaluate(()=>{
  const tracker=progressGuardGL()
  for(let i=0;i<4;i++){
@@ -52,6 +60,18 @@ assert.equal(latest([fake],true),null)
  assert(!fs.readdirSync(data).some(n=>n.endsWith(".partial")))
  await w.keyboard.press("Escape")
  await w.click("#open");await w.waitForFunction(()=>project&&!busy&&space===root.dir)
+ await w.evaluate(async()=>{
+ openPane("work");setMode("auto");window.confirm=()=>true
+ $("task").value="Изучи Example";await suggestScope8()
+ if(!document.querySelector(".scopeList8 input:checked"))throw Error("scope")
+ document.querySelector("dialog[open]").close()
+ const original=await read(files.get("Example.cs"))
+ await commitRows([{path:"Example.cs",old:original,value:"first"}])
+ await commitRows([{path:"Example.cs",old:"first",value:"second"}])
+ const packets=await historyOp(s=>s.getAllKeys())
+ await undoTask8({packets})
+ if(await read(files.get("Example.cs"))!==original)throw Error("rollback · "+$("status").textContent)
+ })
  await w.evaluate(async()=>{openPane("work");setMode("auto");$("task").value="Продолжение";await saveDraft()})
  await w.reload();await w.waitForSelector('body[data-ready="yes"]')
  assert.equal(await w.inputValue("#task"),"Продолжение")

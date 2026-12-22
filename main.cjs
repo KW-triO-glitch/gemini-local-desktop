@@ -25,6 +25,15 @@ ipcMain.handle("access",(_,dir,write)=>{
  writable=!!root&&dir===root&&write===true&&!(testing&&process.env.GL_LIVE_READ)
  return writable
 })
+ipcMain.handle("branchMarker",async(_,dir)=>{
+ if(!root||dir!==root)throw Error("Проект сменился")
+ if(!fs.existsSync(path.join(dir,".git")))return ""
+ const git=path.join(process.env.ProgramFiles,"Git","cmd","git.exe")
+ if(!fs.existsSync(git))return ""
+ const run=async args=>(await require("util").promisify(require("child_process").execFile)(git,["-C",dir,...args],{windowsHide:true,timeout:5000})).stdout.trim()
+ const name=await run(["symbolic-ref","-q","HEAD"]).catch(()=>run(["rev-parse","--verify","HEAD"]))
+ return require("crypto").createHash("sha256").update(name).digest("hex")
+})
 ipcMain.handle("files",(_,dir,...args)=>{if(!writable&&!["kind","list","read"].includes(args[0]))throw Error("Только чтение");if(dir!==root)throw Error("Проект сменился");return require("./files.cjs")(root,...args)})
 ipcMain.handle("command",(_,data)=>{if(!writable&&!["status","diff","log","sdk"].includes(data.op))throw Error("Только чтение");if(!root)throw Error("Откройте проект");return commands.run(root,data)})
 ipcMain.handle("stop",()=>{commands.kill();symbols.clear()})

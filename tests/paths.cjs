@@ -10,3 +10,11 @@ fs.symlinkSync(require("os").tmpdir(),path.join(root,"junction"),"junction")
 assert.throws(()=>files(root,"write","junction/x.cs",{old:null,text:"x"}))
 fs.unlinkSync(path.join(root,"junction"))
 console.log("Path, junction, overwrite, BOM and CRLF checks passed")
+fs.writeFileSync(path.join(root,".gitignore"),"blocked.cs\n")
+fs.writeFileSync(path.join(root,".geminilocalignore"),"personal.txt\n")
+for(const p of ["blocked.cs","personal.txt"]){
+ fs.writeFileSync(path.join(root,p),"private")
+ assert(!files(root,"list","").some(([name])=>name===p))
+ assert.throws(()=>files(root,"read",p))
+ assert.throws(()=>files(root,"write",p,{old:"private",text:"x"}))
+}

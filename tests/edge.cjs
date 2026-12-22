@@ -40,6 +40,19 @@ const dir=process.env.GL_EXTENSION
  assert.equal(await chat.locator("file-preview").count(),1)
  await chat.evaluate(()=>document.querySelector("file-preview").remove())
  console.log("Attachment preview confirmed")
+ await chat.evaluate(()=>{
+ const menu=document.createElement("div")
+ menu.innerHTML='<button aria-expanded="false">Helium</button><div role="menu" hidden><button>Auto</button><button>Neon</button><button disabled>Carbon</button><button>Thinking level</button></div>'
+ menu.firstChild.onclick=()=>{menu.lastChild.hidden=!menu.lastChild.hidden;menu.firstChild.setAttribute("aria-expanded",String(!menu.lastChild.hidden))}
+ document.body.append(menu)
+ })
+ const models=await w.evaluate(async()=>{
+ const tab=(await chrome.tabs.query({url:"https://gemini.google.com/*"}))[0]
+ const [value]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:bridge,args:["models",tab.url,""]})
+ return value.result
+ })
+ assert.deepEqual(models.models,["Auto","Neon"])
+ console.log("Model picker OK")
  const p=cp.spawn(require("electron"),[".","--selftest"],{windowsHide:true,env:{...process.env,GL_FIXTURE:fixture,GL_RESULT:out,GL_EDGE:"1"},stdio:"inherit"})
  const done=new Promise(r=>p.once("exit",r))
  const link=path.join(out,"link.txt")

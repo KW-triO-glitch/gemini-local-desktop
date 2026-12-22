@@ -14,6 +14,7 @@ $("all").onchange=()=>{
 function preview(rows){
  check(rows.length,"Нет изменений")
  pending=rows
+ if(running)selectPatch8(rows);else $("patch8")?.remove()
  const batch=$("batch");batch.replaceChildren()
  for(const row of rows){
  const b=document.createElement("button")
@@ -124,7 +125,7 @@ click("undo",async()=>{check(!$("readOnly").checked,"Включён режим �
  }
  msg("Нет резервных копий для этой папки")
 })
-function guard(){check(!stopped,"Остановлено. Уже отправленный запрос может завершиться в Gemini.")}
+function guard(){if(activeRun?.expires&&Date.now()>activeRun.expires){activeRun.paused=!!activeRun.flow;throw Error("Лимит времени. Проверьте результаты перед продолжением.")}check(!stopped,"Остановлено. Уже отправленный запрос может завершиться в Gemini.")}
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let chatUrl
 async function interact(action,text=""){

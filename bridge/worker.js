@@ -4,12 +4,12 @@ async function bridge(action,url,text){
  const responses=document.querySelectorAll("model-response"),last=responses[responses.length-1]
  const state={version:4,url:location.href,count:responses.length,answer:last?.querySelector("pre code,pre")?.innerText||last?.innerText||"",generating:!!visible('button[aria-label*="Stop" i],button[aria-label*="Останов" i],button.stop-button')}
 
- const picker=()=>visible('button[data-test-id="bard-mode-menu-button"],bard-mode-switcher button,model-switcher button,button[aria-label*="mode picker" i],button[aria-label*="model picker" i],button[aria-label*="выбрать режим" i],button[aria-label*="Выбрать модель" i]')
+ const picker=()=>visible('button[data-test-id="bard-mode-menu-button"],bard-mode-switcher button,model-switcher button,button[aria-label*="mode picker" i],button[aria-label*="model picker" i],button[aria-label*="выбрать режим" i],button[aria-label*="Выбрать модель" i]')||[...document.querySelectorAll('button,[role="button"]')].find(n=>n.offsetHeight&&/^(Helium|Neon|Carbon|Auto)$/i.test(n.innerText.trim().split("\n")[0]))
  function label(n){
  const raw=(n?.innerText||n?.getAttribute("aria-label")||"").trim()
  return raw.match(/\b(Auto|Helium|Neon|Carbon)\b/i)?.[1]||raw.split("\n").map(x=>x.trim()).find(x=>x&&!/^(selected|выбрано)$/i.test(x))?.slice(0,90)||""
  }
- state.model=label(picker());state.controls=true;state.revision=43
+ state.model=label(picker());state.controls=true;state.revision=44
  if(action==="cancel"){
  const stop=visible('button[aria-label*="Stop response" i],button[aria-label*="Остановить ответ" i],button.stop-button')
  if(stop)stop.click()
@@ -24,7 +24,7 @@ async function bridge(action,url,text){
  let rows=[]
  for(let i=0;i<12&&!rows.length;i++){
  await sleep()
- rows=[...document.querySelectorAll('[role="menu"] [role="menuitemradio"],[role="menu"] [role="menuitem"],.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane [role="menuitemradio"],.cdk-overlay-pane [role="option"],[data-test-id^="bard-mode-option"]')].filter(n=>n.offsetHeight&&!n.disabled&&n.getAttribute("aria-disabled")!=="true"&&label(n)&&!/(upgrade|подписк|обновить тариф|manage|управлен)/i.test(label(n)))
+ rows=[...document.querySelectorAll('[role="menu"] button,[role="listbox"] [role="option"],[role="menu"] [role="menuitemcheckbox"],[role="menu"] [role="menuitemradio"],[role="menu"] [role="menuitem"],.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane [role="menuitemradio"],.cdk-overlay-pane [role="option"],[data-test-id^="bard-mode-option"]')].filter(n=>n.offsetHeight&&!n.disabled&&n.getAttribute("aria-disabled")!=="true"&&label(n)&&!n.querySelector('[data-icon="lock"],[aria-label*="locked" i]')&&!/lock|замок|thinking level|уровень мышления|low|medium|high/i.test(n.innerText)&&!/(upgrade|подписк|обновить тариф|manage|управлен)/i.test(label(n)))
  }
  const close=()=>p.getAttribute("aria-expanded")==="true"?p.click():document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",code:"Escape",keyCode:27,bubbles:true}))
  if(action==="models"){const models=[...new Set(rows.map(label))];close();return {models,model:state.model}}

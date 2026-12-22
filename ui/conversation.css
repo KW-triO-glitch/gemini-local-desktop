@@ -62,3 +62,14 @@ nav button[data-tab]:not([data-tab=changes]):not([data-tab=work]){display:none}
 :focus-visible{outline:2px solid #61bbaa!important;outline-offset:2px}
 #work .message footer button{opacity:1;color:#b5bac2}
 #work .message footer{opacity:1}
+body.dayGL .prose :not(pre)>code,body.dayGL .changesCard,body.dayGL .changesCard details,body.dayGL .patchView,body.dayGL .runCard{background:#edf2f7!important;color:#163956!important;border-color:#cdd5de}
+body.dayGL :is(.changesCard summary,.runTitle span,#nextStep,#stageTitle,.runAction,#status){color:#244761!important}
+body.dayGL .patchView :is(.add,.plus){background:#d7f6e1;color:#15462d}
+body.dayGL .patchView :is(.del,.minus){background:#ffe5e3;color:#7a1f23}
+.scopeList8{max-height:36vh;overflow:auto;overflow-wrap:anywhere;padding:8px}
+.scopeList8 label{display:flex;gap:8px;align-items:center;margin:6px 0}
+.scopeList8 input[type=checkbox]{width:auto;margin:0;flex:none}
+.scopeList8 code{white-space:pre-wrap}
+#scope[hidden]~:is(#pick8,#budget8),.talk :is(#pick8,#budget8){display:none!important}
+#pick8,#budget8{font-size:12px;padding:5px}
+@media(min-width:1900px){#work .message,.runCard,#work #feed{max-width:1000px}}

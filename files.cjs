@@ -12,10 +12,28 @@ function safe(root,rel,missing=false){
  }
  return file
 }
+function exclusions(root,dir){
+ const rules=[]
+ for(let base=dir;;base=path.dirname(base)){
+ for(const file of [".gitignore",".geminilocalignore"]){
+ const name=path.join(base,file),st=fs.lstatSync(name,{throwIfNoEntry:false})
+ if(!st?.isFile()||st.nlink!==1)continue
+ if(st.size>1048576)throw Error("Слишком большой файл исключений")
+ rules.push([base,require("ignore")().add(fs.readFileSync(name,"utf8"))])
+ }
+ if(base===root)break
+ if(path.dirname(base)===base)throw Error("Вне проекта")
+ }
+ return (p,folder)=>rules.some(([base,ig])=>ig.ignores(path.relative(base,p).split(path.sep).join("/")+(folder?"/":"")))
+}
 function files(root,op,rel,value){
  if(!root||fs.realpathSync.native(root)!==root)throw Error('Откройте проект заново')
  const p=rel?safe(root,rel,true):root
- if(op==='list')return fs.readdirSync(p,{withFileTypes:true}).filter(x=>!x.name.startsWith('.')&&!x.isSymbolicLink()&&(x.isFile()||x.isDirectory())).map(x=>[x.name,x.isFile()?'file':'directory'])
+ if(op==='list'){
+ const excluded=exclusions(root,p)
+ return fs.readdirSync(p,{withFileTypes:true}).filter(x=>!x.name.startsWith('.')&&!x.isSymbolicLink()&&(x.isFile()||x.isDirectory())).filter(x=>!excluded(path.join(p,x.name),x.isDirectory())).map(x=>[x.name,x.isFile()?'file':'directory'])
+ }
+ if(rel&&exclusions(root,path.dirname(p))(p,op==='mkdir'||op==='rmdir'))throw Error('Путь исключён правилами проекта')
  if(!rel)throw Error('Требуется имя')
  if(op==='kind')return !fs.existsSync(p)?null:fs.statSync(p).isDirectory()?'directory':'file'
  if(op==='mkdir')return fs.mkdirSync(p)

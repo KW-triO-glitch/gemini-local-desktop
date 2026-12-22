@@ -99,7 +99,7 @@ async function approve(rows){
  preview(rows)
  const save=$("save"),cancel=$("cancel"),a=save.onclick,b=cancel.onclick
  try{return await new Promise(resolve=>{
- save.onclick=()=>resolve(true);cancel.onclick=()=>resolve(false)
+ save.onclick=()=>{try{applyPatch8(rows);resolve(true)}catch(e){alert(e.message)}};cancel.onclick=()=>resolve(false)
  dialog.oncancel=()=>resolve(false)
  })}finally{save.onclick=a;cancel.onclick=b;dialog.oncancel=null;dialog.close()}
 }
@@ -119,13 +119,16 @@ click("run",async()=>{
  const prior=deep&&resumeRun?.task===task?resumeRun:null
  const created=new Set((prior?.flow.pending||[]).filter(p=>p.before===null).map(p=>p.path))
  if(prior?.flow.scope)check(prior.flow.scope===await digest(JSON.stringify([...paths].filter(p=>!created.has(p)).sort())),"Для продолжения восстановите исходный выбор файлов")
+ const branch=await desktop.branchMarker(root.dir)
+ if(prior?.branch)check(prior.branch===branch,"Ветка Git изменилась. Начните новую задачу.")
  if(prior)check(prior.mode.readOnly===readOnly,"Режим продолжения должен совпадать с исходным")
  check(!deep||limit>=6,"Для плана и проверки требуется минимум 6 шагов")
- const warning=[deep?"Глубокий режим. Gemini получит подходящие записи базы знаний по отмеченным файлам.":"Быстрый режим без плана.",root.name+" · до "+limit+" отправок Gemini. Доступны память и выбранные файлы: "+paths.size,
+ const warning=["Лимиты · "+limits8.minutes+" мин · "+limits8.chars+" символов · исправлений "+limits8.retries,deep?"Глубокий режим. Gemini получит подходящие записи базы знаний по отмеченным файлам.":"Быстрый режим без плана.",root.name+" · до "+limit+" отправок Gemini. Доступны память и выбранные файлы: "+paths.size,
  readOnly?"Запись запрещена.":auto?"Автозапись без просмотра, включая новые файлы в проекте.":"Подтверждение пакета вручную.",
  git?"Сводки Git всего репозитория будут доступны Gemini.":"",
+ verify&&limits8.baseline?"До правок также запустятся сборка и тесты.":"",
  verify?"Запуск кода с вашими правами, без песочницы. Вывод отправляется Gemini при ошибке. Сборка: "+$("solution").value+"; тесты: "+($("suite").value||"нет"):""].join("\n")
- const initialSettings=()=>JSON.stringify([thread.id,$("solution").value,$("suite").value,$("filterTests").value,$("memo").value,$("verify").checked,$("allowGit").checked,$("deep").checked,$("limit").value,[...chosen]])
+ const initialSettings=()=>JSON.stringify([limits8,thread.id,$("solution").value,$("suite").value,$("filterTests").value,$("memo").value,$("verify").checked,$("allowGit").checked,$("deep").checked,$("limit").value,[...chosen]])
  const lockedSettings=initialSettings();await saveDraft()
  await connectGL()
  check(initialSettings()===lockedSettings,"Настройки изменились. Проверьте выбор и повторите отправку.")
@@ -137,9 +140,9 @@ click("run",async()=>{
  tab("work");$("progress").open=true;$("question").textContent=task;$("answer").textContent="";running=true;stopped=false;pauseRequested=false;chatUrl=expectedChat;requireFreshChat=false;snapshots.clear()
  beginTurn(task);activeTurnUI()
  const controls=[...document.querySelectorAll("main button,main input,main textarea,main select,#open")]
- controls.forEach(x=>x.disabled=!["task","run","stop","pauseRun","mention","planView","filesToggle","railToggle","filter","scope"].includes(x.id)&&!x.dataset.tab)
- const flow=deep?(prior?structuredClone(prior.flow):newFlow()):null;resumeRun=null;indexStamp="";$("exportBar").hidden=true;lastReport="";activeRun={threadId:thread.id,task,flow,mode:{readOnly,verify,needsWrite,protect},time:new Date().toLocaleString(),events:[],state:"В процессе"}
- project.runs.unshift(activeRun);project.runs.length=Math.min(50,project.runs.length)
+ controls.forEach(x=>x.disabled=!["task","run","stop","pauseRun","follow8","mention","planView","filesToggle","railToggle","filter","scope"].includes(x.id)&&!x.dataset.tab)
+ const flow=deep?(prior?structuredClone(prior.flow):newFlow()):null;resumeRun=null;indexStamp="";$("exportBar").hidden=true;lastReport="";activeRun={branch,expires:Date.now()+limits8.minutes*60000,maxChars:limits8.chars,transmitted:0,threadId:thread.id,task,flow,mode:{readOnly,verify,needsWrite,protect},time:new Date().toLocaleString(),events:[],state:"В процессе"}
+ follow8.hidden=false;project.runs.unshift(activeRun);project.runs.length=Math.min(50,project.runs.length)
  $("log").textContent=""
  try{
  await persist();await remember()
@@ -150,6 +153,14 @@ click("run",async()=>{
  const map=deep?await projectMap(paths,task):{ranked:[...paths]};const ranked=map.ranked
  if(flow){flow.total=paths.size;flow.groups=map.groups;log("Карта проекта · "+paths.size+" файлов · пропущено при ранжировании "+map.skipped+" · записей памяти "+facts.length);await remember()}
  let prompt=fitPrompt(protocol+(deep?instructions:"")+(readOnly?" Только анализ. Не предлагай запись. Верни итог в summary, writes: [].":""),{task,updates:activeRun.notes,conversation:agentContext(),folders:map.groups,facts,required:flow?.required,resume:prior?handover(flow):null,memory:$("memo").value,git,verify,needsWrite,protectTestsAndConfig:protect,total:paths.size,paths:ranked.slice(0,150)})
+ if(verify&&limits8.baseline){
+ guard();log("Исходное состояние · проверка до изменений")
+ let stage="build",result=await command(stage);guard()
+ if(result.code===0){stage="test";result=await command(stage);guard()}
+ activeRun.baseline={stage,code:result.code,issues:diagnoseGL(result)}
+ await remember()
+ if(result.code!==0)prompt=fitPrompt(prompt,{paths:[],baseline:activeRun.baseline})
+ }
  const tracker=progressGuardGL();startEvidence();let failures=0,rejections=0,unresolved=false;const written=new Map()
  for(let i=1;i<=limit;i++){
  guard();activeRun.budget={step:i,limit};stepInfo(flow,i,limit);if(flow){flow.step++;progress(flow)}msg("Шаг "+i+" из "+limit+" · ожидаю Gemini");log("Шаг "+i)
@@ -210,6 +221,8 @@ click("run",async()=>{
  if(rows){
  log("Локальная проверка до записи пройдена · файлов "+rows.length)
  check(await approve(rows),"Запись отменена")
+ await inspectChanges(rows);guard()
+ check(await desktop.branchMarker(root.dir)===branch,"Ветка Git изменилась. Правки отменены.")
  check(!inbox.length,"Получено уточнение перед записью. Правки не применены. Проверьте текст и повторите задачу.")
  if(flow){flow.pending=await Promise.all(rows.map(async row=>({path:row.path,before:row.old===null?null:await digest(row.old),hash:await digest(row.value)})));await remember()}
  guard();check(!inbox.length,"Запись отменена из-за нового уточнения");evidence(0,"Проверяю запись","live")
@@ -238,7 +251,7 @@ click("run",async()=>{
  if(r.code!==0){
  if(flow){flow.failure=stage+" · код "+r.code+" · перечитай затронутые файлы и проверь причину";flow.plan=flow.plan.map(p=>({title:p.title}));flow.ranges=[]};failures++
  log("Не прошла проверка "+stage+". Попытка "+failures)
- check(failures<=3,"Проверки не пройдены после трёх исправлений")
+ check(failures<=limits8.retries,"Лимит исправлений исчерпан. Проверки не пройдены.")
  await confirmDisk(written.values())
  const context=[]
  for(const [path,row] of [...written].slice(-4)){
@@ -249,14 +262,15 @@ click("run",async()=>{
  context.push({path,start:start+1,content:lines.slice(start,start+10).join("\n").slice(0,1200)})
  }
  log("Повторная проверка · сверены записанные файлы, подготовлен контекст ошибки")
- feedback={stage,context,attempt:failures,remainingRepairs:4-failures,changed:[...written.keys()],diagnostics:diagnoseGL(r),code:r.code,output:r.output,instruction:"Изменения записаны, проверка не прошла. Прочти файлы заново и исправь причину."}
+ feedback={stage,baseline:activeRun.baseline,context,attempt:failures,remainingRepairs:limits8.retries+1-failures,changed:[...written.keys()],diagnostics:diagnoseGL(r),code:r.code,output:r.output,instruction:"Изменения записаны, проверка не прошла. Прочти файлы заново и исправь причину."}
  }
  }
  if(!feedback){
  try{await confirmDisk(written.values())}catch(e){evidence(0,"Конфликт версий","fail");throw e}
  if(flow)flow.failure=null
- activeRun.state=verify?"Запись и проверки подтверждены":"Записано без запуска проверок"
- activeRun.summary=String(result.summary||"")
+
+ activeRun.state=(activeRun.partial?"Часть правок · ":"")+(verify?"Запись и проверки подтверждены":"Записано без запуска проверок")
+ activeRun.summary=activeRun.partial?"Сохранены только выбранные изменения. Полный результат задачи не подтверждён.":String(result.summary||"")
  finishFlow();showReport("**"+activeRun.state+"**\n\n"+[...written.keys()].join("\n")+"\n\n"+activeRun.summary)
  msg(activeRun.state);return
  }
@@ -273,6 +287,7 @@ click("run",async()=>{
  await remember()
  if(tracker.stalled){activeRun.paused=!!flow;throw Error("Повторяются действия без новых данных. Уточните цель или выберите другие файлы.")}
  const beforeReview=flow&&$("separateReview").checked&&readOnly&&flow.candidate&&!flow.reviewPaused
+
  if(flow&&(pauseRequested||beforeReview||($("checkpoint").checked&&i%12===0&&i<limit))){if(beforeReview)flow.reviewPaused=true;activeRun.paused=true;throw Error("План сохранён. Можно продолжить здесь или подключить новый чат.")}
  if(limit-i<=4)feedback.budgetHint="Осталось "+(limit-i)+" шагов. Заверши обязательные проверки. Не заявляй об успехе без доказательств."
  prompt="Продолжай по протоколу JSON. Осталось ответов: "+(limit-i)+". Результат приложения:\n"+JSON.stringify(flow?{progress:compactState(flow,i),feedback}:feedback)
@@ -281,6 +296,7 @@ click("run",async()=>{
  throw Error("Лимит шагов. Проверьте записанные изменения и результаты.")
  }catch(e){activeRun.state=activeRun.paused?"Пауза":stopped?"Остановлено":"Не завершено";activeRun.events.push(e.message);const draft=flow?.candidate?.summary||flow?.sections.join("\n\n");if(draft&&!flow.finished)activeRun.summary="## Черновик без итоговой проверки\n\n"+draft;$("answer").textContent=activeRun.state+" · "+e.message;throw e}
  finally{
+ follow8.hidden=true
  try{await endTurn(activeRun.summary||$("answer").textContent||activeRun.state,activeRun)}catch(err){msg(err.message)}
  running=false;listThreads()
  if(activeRun.flow&&!activeRun.flow.finished)journey(activeRun.state,activeRun.paused?"План сохранён. Выберите чат для продолжения.":interruptionHint(activeRun.events.at(-1)),activeRun)

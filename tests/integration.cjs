@@ -8,10 +8,11 @@ module.exports=async(win,app)=>{
  window.confirm=()=>true;$("deep").checked=true
  await selectProject()
  $("all").click();$("suite").value="DemoNet.csproj"
- setMode("auto");$("verify").checked=true
+ setMode("auto");limits8.baseline=true;$("verify").checked=true
  $("task").value="Исправь сложение"
  await connectGL()
  await $("run").onclick()
+ if(!thread.messages.at(-1)?.baseline?.code)throw Error("Expected failing baseline")
  if(!document.querySelector(".runCard")||!thread.messages.at(-1)?.touched?.includes("Calculator.cs"))throw Error("Missing activity summary")
  return {status:$("status").textContent,log:$("log").textContent,file:await read(files.get("Calculator.cs")),test:$("terminal").textContent.slice(-180)}
  })()`)
