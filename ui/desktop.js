@@ -42,7 +42,7 @@ async function connectGL(){
  const linked=await desktop.connected()
  if(!linked)await desktop.edge(true)
  $("linkWait").hidden=false
- let reopened=!linked,stableUrl=""
+ let reopened=!linked,stableUrl="",recoveries=0
  for(let i=0;i<70;i++){
  if(cancelLink)throw Error("Подключение отменено. Запрос не отправлен.")
  if(await desktop.connected()){
@@ -55,12 +55,20 @@ async function connectGL(){
  if(r.model&&!thread?.model)$("modelPicker").textContent=r.model
  return
  }
- }catch(e){if(i>=65||/Нет ответа Edge|закрыта/.test(e.message))throw e}
+ }catch(e){if(i>=65||cancelLink)throw e
+ if(/Нет ответа Edge|закрыта/.test(e.message)){
+ if(recoveries++>=2)throw e
+ stableUrl=""
+ $("linkText").textContent="Восстанавливаю связь с Edge…"
+ await delay(800)
+ if(!await desktop.connected()){await desktop.edge(true);reopened=true}
+ continue
+ }}
  }else if(!reopened&&i>=4){await desktop.edge(true);reopened=true}
  $("linkText").textContent=i<12?"Подключаю Gemini…":"Ожидаю вкладку. Проверьте вход в Edge."
  await delay(350)
  }
- throw Error(cancelLink?"Подключение отменено":"Нет связи. Проверьте вход в Gemini и версию расширения 0.4.4. Нажмите значок Gemini Local в пустой вкладке Gemini.")
+ throw Error(cancelLink?"Подключение отменено":"Нет связи. Проверьте вход в Gemini и версию расширения 0.4.5. Нажмите значок Gemini Local в пустой вкладке Gemini.")
  })().finally(()=>{connectingGL=null;$("linkWait").hidden=true})
  return connectingGL
 }

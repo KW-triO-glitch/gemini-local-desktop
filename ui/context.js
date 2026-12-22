@@ -2,7 +2,7 @@ function keywords(text){
  return [...new Set(text.toLowerCase().split(/[^\p{L}\d]+/u).filter(t=>t.length>=4))].slice(0,100)
 }
 async function projectMap(paths,task){
- const terms=keywords(task),rank=[],groups={},skipped=[]
+ const terms=expand9(task),rank=[],groups={},skipped=[]
  for(const path of paths){
  guard()
  const group=path.split("/").slice(0,-1).slice(0,2).join("/")||"."

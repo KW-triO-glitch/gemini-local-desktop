@@ -213,7 +213,7 @@ async function packetCard(row,id){
  const plus=diff.reduce((a,v)=>a+(v.added?v.count:0),0),minus=diff.reduce((a,v)=>a+(v.removed?v.count:0),0)
  add+=plus;del+=minus
  part.append(elem("summary","",item.path+"   +"+plus+"  −"+minus),pre)
- part.append(button("Вернуть этот файл",()=>undoFile8(id,item.path)));part.ontoggle=()=>{if(part.open&&!pre.childElementCount)drawDiff(item,pre)}
+ part.append(button("Сравнить рядом",()=>compare9(item)),button("Вернуть этот файл",()=>undoFile8(id,item.path)));part.ontoggle=()=>{if(part.open&&!pre.childElementCount)drawDiff(item,pre)}
  d.append(part)
  }
  h.textContent="Файлов в пакете · "+b.rows.length+"     +"+add+"  −"+del
@@ -304,8 +304,9 @@ async function prepareBridge(){
  }
  chatUrl=wanted
  guard()
- if(thread.model&&thread.model!==state.model){check(state.controls,"Обновите расширение до 0.4.4");const chosenModel=await desktop.chat("model",wanted,thread.model).catch(e=>({error:e.message}));guard();if(chosenModel.model!==thread.model){check(confirm("Не удалось включить "+thread.model+". Продолжить с текущим выбором Edge для этого чата?"),"Отправка отменена. Выберите модель в Edge.");thread.model="";$("modelPicker").textContent="Выбор Edge";await persist()}}
+ if(thread.model&&(state.url!==wanted||thread.model!==state.model)){check(state.controls,"Обновите расширение до 0.4.5");const chosenModel=await desktop.chat("model",wanted,thread.model).catch(e=>({error:e.message}));guard();if(chosenModel.model!==thread.model){check(confirm("Не удалось включить "+thread.model+". Продолжить с текущим выбором Edge для этого чата?"),"Отправка отменена. Выберите модель в Edge.");thread.model="";$("modelPicker").textContent="Выбор Edge";await persist()}}
  }else check(!turn.images.length&&thread.mode!=="talk"&&!thread.url,"Обновите расширение Gemini Local в edge://extensions")
+ if(thread.thinking){const r=await desktop.chat("thinking",chatUrl,thread.thinking);check(r.requested===thread.thinking,r.error||"Проверьте уровень мышления в Edge");guard()}
  for(const [i,img] of turn.images.entries()){try{await interact("image",img)}catch(e){throw Error("Вложение "+(i+1)+" не подтверждено. Сообщение не отправлено. "+e.message)}}
  if(turn.images.length)await delay(1600)
  prepared=true
@@ -466,13 +467,20 @@ async function loadModels(){
  try{
  await connectGL()
  const r=await desktop.chat("read","","")
- check(r.controls,"В Edge перезагрузите Gemini Local до версии 0.4.4.")
+ check(r.controls,"В Edge перезагрузите Gemini Local до версии 0.4.5.")
  check(r.ready&&!r.generating,"Дождитесь загрузки чата и завершения ответа.")
  const result=await desktop.chat("models",r.url,"")
  check(result.models?.length,result.error||"Выберите модель вручную в Edge. Меню не распознано.")
  if(current!==thread||!d.open)return
  info.textContent="Сейчас в Edge · "+(r.model||"по умолчанию")+". Выбор для этого чата применяется перед отправкой."
  result.models.forEach(option)
+ if(result.thinking||current.thinking){
+ list.append(elem("p","","Уровень мышления · запрашивается перед отправкой"))
+ for(const [key,name] of [["","Как в Edge"],["Low","Низкий"],["Medium","Средний"],["High","Высокий"]]){
+ const b=button((current.thinking===key?"✓ ":"")+name,async()=>{if(current!==thread||busy)return;current.thinking=key;await persist(current);d.close()})
+ b.disabled=!!key&&!result.thinking;list.append(b)
+ }
+ }
  }catch(e){info.textContent=e.message}
  finally{$("refreshModels").disabled=false}
 }

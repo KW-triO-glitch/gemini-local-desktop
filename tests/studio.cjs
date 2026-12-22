@@ -5,7 +5,7 @@ const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path
  fs.writeFileSync(path.join(root,"Player.cs"),"class Player { Team team; }")
  fs.writeFileSync(path.join(root,"Team.cs"),"class Team {}")
  require("child_process").execFileSync("git",["init","-q"],{cwd:root,windowsHide:true})
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc8/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc9/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  try{
  const w=await app.firstWindow(),errors=[]
  w.setDefaultTimeout(5000)
@@ -33,10 +33,10 @@ const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path
  assert.deepEqual(grants,[1,5])
  const blocks=await w.evaluate(async()=>{
  setMode("read")
- const invalid=[desktop.files(space,"write","Player.cs",{old:null,text:""}),desktop.files(space,"mkdir","Dummy"),desktop.command({op:"build",target:"fake.csproj"}),desktop.tool(space,"shell","Write-Output blocked"),desktop.tool(space,"fork","blocked")]
+ const invalid=[desktop.files(space,"write","Player.cs",{old:null,text:""}),desktop.files(space,"mkdir","Dummy"),desktop.command({op:"build",target:"fake.csproj"}),desktop.tool(space,"shell","Write-Output blocked"),desktop.tool(space,"fork","blocked"),desktop.tool(space,"push")]
  return (await Promise.allSettled(invalid)).map(r=>r.reason?.message.includes("Только чтение"))
  })
- assert.deepEqual(blocks,[true,true,true,true,true])
+ assert.deepEqual(blocks,[true,true,true,true,true,true])
  await w.evaluate(()=>{for(const p of files.keys())chosen.add(p);render();setMode("edit")})
  await w.click("#studioOpen")
  const hub=w.locator(".studioGL"),click=t=>hub.getByRole("button",{name:t,exact:true}).click()
@@ -51,6 +51,11 @@ const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path
  const local=(...args)=>require("child_process").execFileSync("git",args,{cwd:root,windowsHide:true}).toString().trim()
  local("config","user.name","Test");local("config","user.email","test@example.invalid")
  await git("Подготовить файл","Team.cs");await git("Коммит","Initial")
+ local("remote","add","origin","https://github.com/example/test.git")
+ await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:0})})
+ assert.equal(await w.evaluate(()=>desktop.tool(space,"push")),"Отменено")
+ await app.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1})})
+ local("remote","remove","origin")
  const branch=local("branch","--show-current")
  await git("Создать ветку","trial");assert.equal(local("branch","--show-current"),"trial")
  await git("Сменить ветку",branch);assert.equal(local("branch","--show-current"),branch)

@@ -152,7 +152,9 @@ click("run",async()=>{
  const facts=deep?await contextFacts(paths,task):[]
  const map=deep?await projectMap(paths,task):{ranked:[...paths]};const ranked=map.ranked
  if(flow){flow.total=paths.size;flow.groups=map.groups;log("Карта проекта · "+paths.size+" файлов · пропущено при ранжировании "+map.skipped+" · записей памяти "+facts.length);await remember()}
- let prompt=fitPrompt(protocol+(deep?instructions:"")+(readOnly?" Только анализ. Не предлагай запись. Верни итог в summary, writes: [].":""),{task,updates:activeRun.notes,conversation:agentContext(),folders:map.groups,facts,required:flow?.required,resume:prior?handover(flow):null,memory:$("memo").value,git,verify,needsWrite,protectTestsAndConfig:protect,total:paths.size,paths:ranked.slice(0,150)})
+ const cited=readOnly&&!flow&&/строк|цитат|line number|citation/i.test(task),seen9=new Map()
+ const sourceInstruction=cited?' Для итога верни {"writes":[],"summary":"ответ без номеров строк","refs":[{"path":"точный путь","line":1,"quote":"точная цитата из одной строки без номера"}]}. Нумерацию добавит Desktop. Сначала read.':""
+ let prompt=fitPrompt(protocol+sourceInstruction+(deep?instructions:"")+(readOnly?" Только анализ. Не предлагай запись. Верни итог в summary, writes: [].":""),{task,updates:activeRun.notes,conversation:agentContext(),folders:map.groups,facts,required:flow?.required,resume:prior?handover(flow):null,memory:$("memo").value,git,verify,needsWrite,protectTestsAndConfig:protect,total:paths.size,paths:ranked.slice(0,150)})
  if(verify&&limits8.baseline){
  guard();log("Исходное состояние · проверка до изменений")
  let stage="build",result=await command(stage);guard()
@@ -166,7 +168,7 @@ click("run",async()=>{
  guard();activeRun.budget={step:i,limit};stepInfo(flow,i,limit);if(flow){flow.step++;progress(flow)}msg("Шаг "+i+" из "+limit+" · ожидаю Gemini");log("Шаг "+i)
  let result,feedback
  try{
- result=await ask(prompt)
+ await checkpoint9("Ожидание ответа");guard();result=await ask(prompt)
  guard()
  if(inbox.length){
  tracker.reset();const extra=inbox.splice(0);thread.queued=[];drawQueue()
@@ -195,6 +197,11 @@ click("run",async()=>{
  if(!feedback&&!Object.hasOwn(result,"writes")){
  feedback=await inspect(result,paths)
  if(!feedback.error)tracker.observe(result,feedback)
+ if(cited&&feedback.data)for(const d of feedback.data){
+ const lines=d.content.split("\n"),seen=seen9.get(d.path)||new Map()
+ lines.forEach((s,i)=>seen.set(d.start+i,s));seen9.set(d.path,seen)
+ d.numbered=lines.map((s,i)=>(d.start+i)+" | "+s).join("\n");delete d.content
+ }
  check(!feedback.error,feedback.error);if(flow&&feedback.data){await recordReads(flow,feedback.data);for(const d of feedback.data){d.numbered=d.content.split("\n").map((line,i)=>(d.start+i)+" | "+line).join("\n");delete d.content}};if(readOnly)unresolved=false
  }
  }catch(e){
@@ -211,8 +218,10 @@ click("run",async()=>{
  rows=await makeRows(changes,paths)
  if(rows.length)await inspectChanges(rows)
  if(!rows.length){
+ if(cited){activeRun.references=await citations9(result,seen9);unresolved=false}
  check(!unresolved&&!failures&&!needsWrite&&!changes.length,"Новых правок нет. Для завершения требуется реальное изменение файла.")
  activeRun.summary=String(result.summary||"")
+ if(cited)activeRun.summary+="\n\n**Сверено с исходником**\n"+activeRun.references.map(r=>"- "+r.path+":"+r.line+" · "+JSON.stringify(r.quote)).join("\n")
  if(flow&&readOnly)activeRun.summary+=sourceLedger(flow)
  activeRun.state="Только ответ · файлы не изменены";finishFlow();showReport(activeRun.summary)
  msg(activeRun.state);return
@@ -227,7 +236,7 @@ click("run",async()=>{
  if(flow){flow.pending=await Promise.all(rows.map(async row=>({path:row.path,before:row.old===null?null:await digest(row.old),hash:await digest(row.value)})));await remember()}
  guard();check(!inbox.length,"Запись отменена из-за нового уточнения");evidence(0,"Проверяю запись","live")
  try{
- await commitRows(rows);indexStamp="";if(flow)flow.written.push(...rows.map(r=>r.path))
+ await checkpoint9("Запись пакета");guard();check(!inbox.length,"Правка отменена после уточнения");await commitRows(rows);indexStamp="";if(flow)flow.written.push(...rows.map(r=>r.path))
  for(const row of rows){paths.add(row.path);chosen.add(row.path);written.set(row.path,row)}
  await confirmDisk(written.values())
  tracker.reset();activeRun.touched=[...written.keys()]
@@ -237,12 +246,14 @@ click("run",async()=>{
  evidence(0,"Подтверждено файлов: "+written.size,"ok")
  log("Содержимое проверено на диске · "+[...written.keys()].join(", "))
  if(verify){
+ await checkpoint9("Проверка после записи",written)
  let stage="build",r
  evidence(1,"Выполняется","live");evidence(2,"Ожидание")
  try{
  guard();r=await command(stage);guard()
  evidence(1,r.code===0?"Успешно":"Ошибка",r.code===0?"ok":"fail")
  if(r.code===0){
+ await checkpoint9("Тесты после сборки",written);guard()
  stage="test";evidence(2,"Выполняется","live");r=await command(stage);guard()
  evidence(2,r.stats?"Прошло "+r.stats.passed+" из "+r.stats.total:"Нет отчёта",r.code===0?"ok":"fail")
  }

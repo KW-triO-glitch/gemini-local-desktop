@@ -73,3 +73,23 @@ body.dayGL .patchView :is(.del,.minus){background:#ffe5e3;color:#7a1f23}
 #scope[hidden]~:is(#pick8,#budget8),.talk :is(#pick8,#budget8){display:none!important}
 #pick8,#budget8{font-size:12px;padding:5px}
 @media(min-width:1900px){#work .message,.runCard,#work #feed{max-width:1000px}}
+body.dayGL :is(#drawer,.page,dialog) :is(article,.glConsole,pre:not(.prose pre),.glRow,.timeline,#log,#terminal,#knowledge article,#runs article,.patchView){background:#f4f7fb!important;color:#182b40!important;border-color:#cdd8e4!important}
+body.dayGL :is(#drawer,dialog,.page) :is(.hint,.glHint,.muted,.sub,p,small,label,summary,#noticeGL),body.dayGL #drawer article *:not(button){color:#354b64!important}
+body.dayGL :is(#knowledge,#runs) button{background:#e2ebf5!important;color:#173c60!important;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+body.dayGL header strong small{background:#dce7f1!important;color:#243647!important}
+body.dayGL ::placeholder{color:#516780!important;opacity:1}
+#factQuery{width:100%;margin-bottom:10px}
+#drawer article{line-height:1.55;overflow-wrap:anywhere}
+.glConsole:empty{display:none}
+.modeBar{gap:5px!important;flex-wrap:wrap}
+.modeBar button,.modeBar select{padding-inline:8px!important;margin:0!important}
+.modeBar #safeMode,.modeBar #reviewMode{font-size:12px;padding-inline:5px!important}
+.sheetGL.wide9{width:min(95vw,1500px)}
+body.dayGL .quiet{color:#40546a!important}
+body.dayGL .glConsole:empty{display:none!important}
+body.dayGL #drawer article::selection{background:#a2d4ff;color:#112c45}
+#compare9{display:grid;grid-template-columns:1fr 1fr;overflow:auto;max-height:58vh;gap:1px;font:13px/1.6 Consolas,monospace}
+#compare9 div{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px}
+#compare9 .old9{background:#ff636332}
+#compare9 .new9{background:#30b67536}
+#compare9[hidden]{display:none}

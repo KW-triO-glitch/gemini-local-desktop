@@ -44,6 +44,12 @@ const dir=process.env.GL_EXTENSION
  const menu=document.createElement("div")
  menu.innerHTML='<button aria-expanded="false">Helium</button><div role="menu" hidden><button>Auto</button><button>Neon</button><button disabled>Carbon</button><button>Thinking level</button></div>'
  menu.firstChild.onclick=()=>{menu.lastChild.hidden=!menu.lastChild.hidden;menu.firstChild.setAttribute("aria-expanded",String(!menu.lastChild.hidden))}
+ menu.lastChild.lastChild.onclick=()=>{
+ const sub=document.createElement("div");sub.setAttribute("role","menu")
+ sub.innerHTML="<button>Low</button><button>Medium</button><button>High</button>"
+ sub.lastChild.onclick=()=>{document.body.dataset.level="High";sub.remove()}
+ document.body.append(sub)
+ }
  document.body.append(menu)
  })
  const models=await w.evaluate(async()=>{
@@ -52,7 +58,13 @@ const dir=process.env.GL_EXTENSION
  return value.result
  })
  assert.deepEqual(models.models,["Auto","Neon"])
- console.log("Model picker OK")
+ assert(models.thinking)
+ await w.evaluate(async()=>{
+ const tab=(await chrome.tabs.query({url:"https://gemini.google.com/*"}))[0]
+ await chrome.scripting.executeScript({target:{tabId:tab.id},func:bridge,args:["thinking",tab.url,"High"]})
+ })
+ assert.equal(await chat.evaluate(()=>document.body.dataset.level),"High")
+ console.log("Model picker and thinking level OK")
  const p=cp.spawn(require("electron"),[".","--selftest"],{windowsHide:true,env:{...process.env,GL_FIXTURE:fixture,GL_RESULT:out,GL_EDGE:"1"},stdio:"inherit"})
  const done=new Promise(r=>p.once("exit",r))
  const link=path.join(out,"link.txt")

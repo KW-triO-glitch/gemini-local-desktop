@@ -9,13 +9,13 @@ async function bridge(action,url,text){
  const raw=(n?.innerText||n?.getAttribute("aria-label")||"").trim()
  return raw.match(/\b(Auto|Helium|Neon|Carbon)\b/i)?.[1]||raw.split("\n").map(x=>x.trim()).find(x=>x&&!/^(selected|выбрано)$/i.test(x))?.slice(0,90)||""
  }
- state.model=label(picker());state.controls=true;state.revision=44
+ state.model=label(picker());state.controls=true;state.revision=45
  if(action==="cancel"){
  const stop=visible('button[aria-label*="Stop response" i],button[aria-label*="Остановить ответ" i],button.stop-button')
  if(stop)stop.click()
  return {cancelled:!!stop}
  }
- if(action==="models"||action==="model"){
+ if(action==="models"||action==="model"||action==="thinking"){
  const p=picker()
  if(!p||state.generating)return {error:"Меню моделей недоступно. Проверьте вкладку Gemini."}
  if(action==="model"&&label(p)===text)return {model:text}
@@ -27,7 +27,22 @@ async function bridge(action,url,text){
  rows=[...document.querySelectorAll('[role="menu"] button,[role="listbox"] [role="option"],[role="menu"] [role="menuitemcheckbox"],[role="menu"] [role="menuitemradio"],[role="menu"] [role="menuitem"],.cdk-overlay-pane [role="menuitem"],.cdk-overlay-pane [role="menuitemradio"],.cdk-overlay-pane [role="option"],[data-test-id^="bard-mode-option"]')].filter(n=>n.offsetHeight&&!n.disabled&&n.getAttribute("aria-disabled")!=="true"&&label(n)&&!n.querySelector('[data-icon="lock"],[aria-label*="locked" i]')&&!/lock|замок|thinking level|уровень мышления|low|medium|high/i.test(n.innerText)&&!/(upgrade|подписк|обновить тариф|manage|управлен)/i.test(label(n)))
  }
  const close=()=>p.getAttribute("aria-expanded")==="true"?p.click():document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",code:"Escape",keyCode:27,bubbles:true}))
- if(action==="models"){const models=[...new Set(rows.map(label))];close();return {models,model:state.model}}
+ const menuItems=()=>[...document.querySelectorAll('[role="menu"] button,[role="menuitem"],[role="menuitemradio"],[role="option"],.cdk-overlay-pane button')].filter(n=>n.offsetHeight&&!n.disabled&&n.getAttribute("aria-disabled")!=="true")
+ const levels=()=>menuItems().find(n=>/^(thinking level|уровень мышления|уровень размышлений)/i.test(n.innerText.trim()))
+ if(action==="thinking"){
+ const target=levels()
+ if(!target||!["Low","Medium","High"].includes(text)){close();return {error:"Уровень мышления недоступен"}}
+ target.click()
+ const aliases={Low:["low","низкий"],Medium:["medium","средний"],High:["high","высокий"]}
+ const choices=()=>menuItems().filter(n=>aliases[text].includes(n.innerText.trim().split("\n")[0].trim().toLowerCase()))
+ for(let i=0;i<12&&!choices().length;i++)await sleep()
+ const found=choices()
+ if(found.length!==1){close();return {error:"Выберите уровень вручную в Edge"}}
+ found[0].click();await sleep()
+ if(p.getAttribute("aria-expanded")==="true")close()
+ return {requested:text}
+ }
+ if(action==="models"){const thinking=!!levels();const models=[...new Set(rows.map(label))];close();return {models,thinking,model:state.model}}
  const matches=rows.filter(n=>label(n)===text)
  if(matches.length!==1){close();return {error:"Модель недоступна. Обновите список в Desktop."}}
  matches[0].click()
@@ -127,9 +142,10 @@ function attach(tab,attempt=0,pair=""){
  const [old]=await chrome.scripting.executeScript({target:{tabId},func:bridge,args:["read","",""]})
  if(!old.result?.ready||old.result.dirty||old.result.generating)throw Error("Завершите ответ или очистите черновик в Edge")
  await chrome.tabs.update(tabId,{url})
+ for(let k=0;k<40;k++){await new Promise(r=>setTimeout(r,150));const current=await chrome.tabs.get(tabId);if(current.status==="complete"&&current.url===url)break}
  port.postMessage({id,result:{url}});return
  }
- if(!["cancel","models","model","read","plain","image","fill","send"].includes(action))throw Error("Недопустимый запрос")
+ if(!["cancel","models","model","thinking","read","plain","image","fill","send"].includes(action))throw Error("Недопустимый запрос")
  const [r]=await chrome.scripting.executeScript({target:{tabId},func:bridge,args:[action,url,text]})
  port.postMessage({id,result:r.result})
  }catch(e){try{port.postMessage({id,error:e.message})}catch{}}

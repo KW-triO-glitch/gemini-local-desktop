@@ -22,32 +22,36 @@ async function suggestScope8(){
  if(busy||running||!space)return
  const d=sheetGL("Контекст задачи"),query=$("task").value,owner=thread
  const info=elem("p","","Ищу связанные файлы локально…");d.append(info)
- const words=keywords(query),paths=[...files.keys()],rank=[]
+ const words=expand9(query),paths=[...files.keys()],rank=[]
  let next=0
  async function worker(){
  while(next<paths.length&&d.open&&owner===thread){
  const path=paths[next++],name=path.toLowerCase()
  if(/(?:^|\/)(?:private|secrets?|credentials?|\.env)(?:[./]|$)/i.test(name))continue
- let score=words.filter(k=>name.includes(k)).length*12
+ let score=historyScore9(path,words)+words.filter(k=>name.includes(k)).length*12
  if(/readme|agents\.md|\.slnx?$|\.csproj$|project\.godot|package\.json/.test(name))score+=3
  if(/test|spec/.test(name))score+=1
+ let keys=[],matches=0
  if(words.length)try{
- const body=(await read(files.get(path))).slice(0,100000).toLowerCase()
+ const source=(await read(files.get(path))).slice(0,100000),body=source.toLowerCase()
+ keys=[...new Set(source.match(/\b[A-Z][a-zA-Z0-9_]{5,}\b/g)||[])].slice(0,140)
+ matches=words.filter(k=>name.includes(k)||body.includes(k)).length
  score+=words.filter(k=>body.includes(k)).length*2
  }catch{continue}
- rank.push({path,score})
+ rank.push({path,score,keys,matches})
  }
  }
  await Promise.all(Array.from({length:4},worker))
  if(!d.open||owner!==thread)return
+ relatedScores9(rank)
  rank.sort((a,b)=>b.score-a.score||a.path.localeCompare(b.path))
  const list=elem("div","scopeList8"),picked=new Set(chosen)
  const count=()=>info.textContent="Доступно "+paths.length+" · выбрано "+picked.size+". Выбор заменит текущий список. Отправка только после нажатия Enter в чате."
- for(const {path,score} of rank.slice(0,60)){
+ for(const {path,score,related} of rank.slice(0,60)){
  if(!chosen.size&&picked.size<12&&(score||paths.length<=12))picked.add(path)
  const label=elem("label"),c=elem("input");c.type="checkbox";c.checked=picked.has(path)
  c.onchange=()=>{if(c.checked)picked.add(path);else picked.delete(path);count()}
- label.append(c,document.createTextNode(path));list.append(label)
+ label.append(c,document.createTextNode(path+(related?" · связь по "+related:"")));list.append(label)
  }
  count();d.append(list,button("Применить выбор",()=>{
  if(!picked.size||thread!==owner)return

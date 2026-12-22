@@ -4,7 +4,7 @@ const testing=!app.isPackaged&&process.argv.includes("--selftest")
 if(testing)app.setPath("userData",fs.mkdtempSync(path.join(app.getPath("temp"),"GL-test-")))
 if(!app.requestSingleInstanceLock())app.quit()
 let writable=false
-let win,root,socket,server,seq=0,pending
+let win,root,socket,server,seq=0,pending,stalledRead=null
 const history=path.join(app.getPath("userData"),"folders.json")
 function folders(){try{return JSON.parse(fs.readFileSync(history,"utf8"))}catch{return []}}
 function activate(dir){
@@ -64,8 +64,13 @@ ipcMain.handle("edge",async(_,auto=false)=>{
 ipcMain.handle("connected",()=>!!socket&&!pairing)
 ipcMain.handle("chat",(_,action,url,text)=>new Promise((resolve,reject)=>{
  if(!socket||pairing||pending)throw Error("В Edge нажмите значок Gemini Local в нужной вкладке")
- const id=++seq,timer=setTimeout(()=>{pending=null;reject(Error("Нет ответа Edge"))},15000)
- pending={id,finish:r=>{clearTimeout(timer);pending=null;r.error?reject(Error(r.error)):resolve(r.result)}}
+ const id=++seq,timer=setTimeout(()=>{pending=null;
+ if(action==="read"){
+ if(stalledRead===socket){socket.destroy();socket=null;stalledRead=null}
+ else stalledRead=socket
+ }
+ reject(Error("Нет ответа Edge"))},15000)
+ pending={id,finish:r=>{clearTimeout(timer);pending=null;stalledRead=null;r.error?reject(Error(r.error)):resolve(r.result)}}
  socket.write(JSON.stringify({id,action,url,text})+"\n")
 }))
 function listen(){
@@ -73,6 +78,7 @@ function listen(){
  if(socket)return s.destroy()
  socket=s;let data=""
  s.setEncoding("utf8").on("data",chunk=>{
+ if(socket!==s)return
  data+=chunk
  if(data.length>2000000)return s.destroy()
  while(data.includes("\n")){

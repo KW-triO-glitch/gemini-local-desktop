@@ -21,6 +21,7 @@ function preview(rows){
  b.textContent=(row.old===null?"+ ":"✎ ")+row.path
  b.onclick=()=>{
  for(const item of batch.children)item.classList.toggle("active",item===b)
+ $("side9")?.remove();const side=button("Сравнить рядом",()=>compare9(row));side.id="side9";$("reviewDiff").before(side)
  $("path").textContent=row.path;drawDiff(row,$("reviewDiff"))
  $("before").value=row.old??"";$("after").value=row.value
  }

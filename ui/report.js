@@ -45,7 +45,7 @@ async function indexSources(paths,force=false){
  msg("Roslyn · индексирую "+list.length+" файлов")
  const info=await desktop.index(root.dir,list)
  indexStamp=key
- $("indexInfo").textContent="Файлы: "+info.count+" · Записи: "+info.entries+" · Пропущено: "+info.skipped.length
+ $("indexInfo").textContent="Файлы: "+info.count+" · Записи: "+info.entries+" · Пропущено: "+info.skipped.length+" · из кэша "+(info.reused||0)
  msg($("indexInfo").textContent)
 }
 async function lookup(q,paths,skip=0){
@@ -84,13 +84,14 @@ function showFacts(){
  const el=document.createElement("article");el.append(document.createTextNode(f.title+"\n"+f.note+"\n"))
  for(const r of f.refs)el.append(jumpLink(r.path,r.line))
  el.append(button(f.pinned?"Открепить":"Закрепить",async()=>{if(busy)return;f.pinned=!f.pinned;await remember();showFacts()}))
+ el.append(elem("small","",f.edited?"Изменено вручную · "+new Date(f.edited).toLocaleString():f.created?"Добавлено · "+new Date(f.created).toLocaleString():""),button("Изменить",()=>editMemory9(f)),button(f.muted?"Разрешить передачу":"Не передавать",async()=>{if(!busy){f.muted=!f.muted;await remember();showFacts()}}))
  el.append(button("Удалить",async()=>{if(busy)return;project.facts=project.facts.filter(x=>x!==f);await remember();showFacts()}))
  $("knowledge").append(el)
  }
 }
 async function contextFacts(paths,task){
- const terms=keywords(task)
- const scored=project.facts.map(f=>[(f.pinned?1000:0)+terms.filter(t=>[f.title,f.note,...f.refs.map(r=>r.path)].join(" ").toLowerCase().includes(t)).length,f]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0])
+ const terms=expand9(task)
+ const scored=project.facts.filter(f=>!f.muted).map(f=>[(f.pinned?1000:0)+terms.filter(t=>[f.title,f.note,...f.refs.map(r=>r.path)].join(" ").toLowerCase().includes(t)).length,f]).filter(x=>x[0]).sort((a,b)=>b[0]-a[0])
  const out=[]
  for(const [,f] of scored){
  if(!f.refs.every(r=>paths.has(r.path)))continue
@@ -107,11 +108,13 @@ function finishFlow(){
  for(const p of f.plan){
  const old=project.facts.find(x=>x.note===p.note&&x.title===p.title)
  if(old)project.facts.splice(project.facts.indexOf(old),1)
- project.facts.unshift({...structuredClone(p),pinned:!!old?.pinned})
+ project.facts.unshift({...structuredClone(p),pinned:!!old?.pinned,muted:!!old?.muted,created:old?.created||Date.now(),edited:old?.edited})
  }
  showFacts()
 }
 function historyActions(article,r){
+ if(r.state==="Прервано"&&r.checkpoint?.post?.length)article.append(button("Повторить только проверки",()=>recheck9(r)))
+ if(r.checkpoint&&r.state==="Прервано")article.append(button("Восстановить · "+r.checkpoint.phase,()=>restore9(r)))
  if(r.summary){
  article.append(button("Открыть отчёт",()=>{
  if(busy)return

@@ -37,9 +37,10 @@ function recoverUI(t){
  const d=elem("div","recover","Задача прервана. Проверьте последнее сообщение перед повтором.")
  d.id="recovery"
  const last=t.messages.findLast(m=>m.role==="user")
- const task=space&&project?.runs.find(r=>r.threadId===t.id&&r.flow&&!r.flow.finished)
+ const task=space&&project?.runs.find(r=>r.threadId===t.id&&(r.state==="Прервано"&&r.checkpoint||r.flow&&!r.flow.finished))
  function dismiss(){d.remove();t.interrupted=false;persist(t).catch(e=>msg(e.message))}
- if(task)d.append(button("Продолжить план",()=>{if(!busy){prepareResume(task);dismiss()}}))
+ if(task?.checkpoint)d.append(button("Восстановить · "+task.checkpoint.phase,async()=>{if(!busy&&await restore9(task))dismiss()}))
+ else if(task)d.append(button("Продолжить план",()=>{if(!busy){prepareResume(task);dismiss()}}))
  if(last)d.append(button("В черновик",()=>{if(!busy){pictures=[...(last.images||[]),...pictures].slice(0,4);paintPictures();insertDraft(last.text);dismiss()}}))
  d.append(button("Скрыть",dismiss));$("conversation").after(d)
 }
@@ -140,7 +141,7 @@ updateButton.id="updateButton";$("standalone").after(updateButton)
 iconRC(updateButton,"M20 10a8 8 0 1 0-2 8 M20 4v6h-6")
 const updateBox=elem("dialog","updateBox"),updateInfo=elem("p"),releaseInfo=elem("div","releaseInfo")
 const updateCheck=button("Проверить",()=>checkReleases(false)),openReleases=button("Открыть GitHub",()=>desktop.releases())
-updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC8"))
+updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC9"))
 for(const [key,text] of [["preview","Включать предварительные версии"],["checkUpdates","Проверять GitHub при запуске"]]){
  const l=elem("label"),c=elem("input");c.type="checkbox";c.checked=optionsGL[key]
  c.onchange=()=>{optionsGL[key]=c.checked;syncGL();if(key==="preview")checkReleases(false)}

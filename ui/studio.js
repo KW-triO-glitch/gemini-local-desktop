@@ -98,7 +98,7 @@ function settingsGL(){
  s.onchange=()=>{optionsGL[key]=Number(s.value);syncGL()};lineGL(elem("span","",name),s)
  }
  hintGL("Фоновая работа требует открытой вкладки Gemini и работающего компьютера. Для полного выхода используйте меню в трее.")
- hintGL("Desktop 1.0 RC8 · расширение Edge 0.4.4 · Ctrl+N новый чат · Ctrl+K поиск · Ctrl+V изображение")
+ hintGL("Desktop 1.0 RC9 · расширение Edge 0.4.5 · Ctrl+N новый чат · Ctrl+K поиск · Ctrl+V изображение")
 }
 function memoryGL(){
  titleGL("Память диалога")
@@ -187,7 +187,7 @@ function toolGL(git){
  const output=elem("pre","glConsole")
  const cancel=button("Прервать",()=>desktop.cancelTool());cancel.hidden=true
  async function run(op,arg=""){
- ensureGL(["shell","stage","unstage","commit","fork","checkout"].includes(op))
+ ensureGL(["push","shell","stage","unstage","commit","fork","checkout"].includes(op))
  consoleGL=output;output.textContent="";lockedGL=true;cancel.hidden=false
  try{
  noticeGL.textContent="Выполняется…"
@@ -199,7 +199,8 @@ function toolGL(git){
  lineGL(...Object.entries({state:"Статус",changes:"Изменения",staged:"К коммиту",history:"История",branch:"Ветки"}).map(([k,t])=>actGL(t,()=>run(k))))
  const arg=fieldGL("Относительный путь, сообщение коммита или имя новой ветки")
  lineGL(...Object.entries({stage:"Подготовить файл",unstage:"Снять отметку",commit:"Коммит",fork:"Создать ветку",checkout:"Сменить ветку"}).map(([k,t])=>actGL(t,()=>run(k,arg.value.trim()))))
- hintGL("Коммит включает всё подготовленное в Git. Перед ним проверьте «К коммиту». Данные остаются локально.")
+ lineGL(actGL("Опубликовать ветку на GitHub…",()=>run("push")))
+ hintGL("Коммит включает все подготовленные изменения. Публикация отправит историю текущей ветки в origin после отдельного подтверждения.")
  lineGL(actGL("Контрольная точка",snapshotGL),actGL("Восстановить выбранные файлы",restoreGL),actGL("Пакеты агента",()=>{studioGL.close();openPane("changes")}))
  hintGL(project.snapshot?"Снимок · "+project.snapshot.time+" · файлов "+project.snapshot.count:"Снимок сохраняет выбранные текстовые файлы вне рабочей папки.")
  }else{

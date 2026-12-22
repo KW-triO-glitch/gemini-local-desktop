@@ -1,7 +1,7 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("node:assert/strict"),net=require("net")
 ;(async()=>{
  const data=fs.mkdtempSync(path.join(require("os").tmpdir(),"GLChat-"))
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc8/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc9/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  const errors=[],actions=[]
  let client
  try{
