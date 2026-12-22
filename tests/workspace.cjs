@@ -9,13 +9,13 @@ const asset=v=>{
 }
 const rc=asset("1.0.0-rc.11")
 assert(compare("1.0.0","1.0.0-rc.11")>0)
-assert(compare("1.0.0-rc.11","1.0.0-rc.3")>0)
+assert(compare("1.0.0-rc.11","1.0.0-rc.5")>0)
 assert.equal(latest([rc],false),null)
 assert.equal(latest([rc,{...asset("2.0.0"),draft:true}],true).version,"1.0.0-rc.11")
 const fake=asset("9.0.0");fake.assets[0].browser_download_url="https://invalid.example/test"
 assert.equal(latest([fake],true),null)
 ;(async()=>{
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc3/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc5/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  try{
  const w=await app.firstWindow(),errors=[]
  w.setDefaultTimeout(10000);w.on("pageerror",e=>errors.push(String(e)))

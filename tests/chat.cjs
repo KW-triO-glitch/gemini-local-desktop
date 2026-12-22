@@ -1,7 +1,7 @@
 const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path"),assert=require("node:assert/strict"),net=require("net")
 ;(async()=>{
  const data=fs.mkdtempSync(path.join(require("os").tmpdir(),"GLChat-"))
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc3/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc5/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  const errors=[],actions=[]
  let client
  try{
@@ -40,6 +40,7 @@ const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path
  document.getElementById("task").dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}))
  })
  await w.waitForSelector("#attachments img")
+ await w.getByText("Рис. 1 · Подписать").click();assert((await w.inputValue("#task")).includes("Рис. 1"))
  await w.fill("#task","Как проверить доступность воды в симуляции?")
  await w.press("#task","Enter")
  await w.waitForSelector(".message.user")

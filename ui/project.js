@@ -88,7 +88,7 @@ for(const btn of document.querySelectorAll("[data-op]")){
 }
 $("stop").onclick=()=>{
  stopped=true
- if(awaitingGemini&&chatUrl)desktop.chat("cancel",chatUrl,"").catch(()=>{})
+ if(awaitingGemini&&chatUrl)stopRemoteGL(chatUrl)
  if(waiting)desktop.stop()
  msg("Останавливаю цикл…")
 }

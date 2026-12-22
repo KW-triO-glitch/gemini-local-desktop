@@ -27,7 +27,7 @@ function render(){
  }
  count()
 }
-function count(){if(typeof updateWelcome==="function")updateWelcome($("connection").textContent.includes("Edge подключён"));$("count").textContent="Выбрано "+chosen.size+" из "+files.size+(files.size>600?" · видно до 600, уточните поиск":"")}
+function count(){if(typeof updateWelcome==="function")updateWelcome($("connection").textContent.includes("На связи"));$("count").textContent="Выбрано "+chosen.size+" из "+files.size+(files.size>600?" · видно до 600, уточните поиск":"")}
 $("filter").oninput=render
 async function scan(dir,prefix=""){
  for await(const h of dir.values()){

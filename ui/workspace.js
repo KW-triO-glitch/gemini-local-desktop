@@ -32,7 +32,8 @@ function insertDraft(text){
 }
 function recoverUI(t){
  $("recovery")?.remove()
- if(!t.interrupted)return
+ deliveryUI(t)
+ if(!t.interrupted||t.pendingSend)return
  const d=elem("div","recover","Задача прервана. Проверьте последнее сообщение перед повтором.")
  d.id="recovery"
  const last=t.messages.findLast(m=>m.role==="user")
@@ -139,7 +140,7 @@ updateButton.id="updateButton";$("standalone").after(updateButton)
 iconRC(updateButton,"M20 10a8 8 0 1 0-2 8 M20 4v6h-6")
 const updateBox=elem("dialog","updateBox"),updateInfo=elem("p"),releaseInfo=elem("div","releaseInfo")
 const updateCheck=button("Проверить",()=>checkReleases(false)),openReleases=button("Открыть GitHub",()=>desktop.releases())
-updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC3"))
+updateBox.append(elem("h2","","Обновления"),elem("small","","Gemini Local Desktop · 1.0 RC5"))
 for(const [key,text] of [["preview","Включать предварительные версии"],["checkUpdates","Проверять GitHub при запуске"]]){
  const l=elem("label"),c=elem("input");c.type="checkbox";c.checked=optionsGL[key]
  c.onchange=()=>{optionsGL[key]=c.checked;syncGL();if(key==="preview")checkReleases(false)}

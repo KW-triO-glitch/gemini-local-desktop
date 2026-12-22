@@ -69,7 +69,7 @@ async function connection(){
  const ok=await desktop.connected()
  if(typeof updateWelcome==="function")updateWelcome(ok)
  $("edge").hidden=ok
- $("connection").textContent=ok?"●  Edge подключён":connectingGL?"Подключаю…":"Автоподключение"
+ $("connection").textContent=ok?"●  На связи":connectingGL?"Подключаю…":"Автоподключение"
  $("connection").style.color=ok?"#82dbbe":"#a8abad"
 }
 recent();connection();setInterval(connection,1500)

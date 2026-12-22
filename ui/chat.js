@@ -61,7 +61,7 @@ async function persist(t=thread){
 }
 async function saveDraft(){
  if(!thread||running)return
- thread.draft=$("task").value;thread.scroll=$("work").scrollTop;thread.pictures=pictures
+ thread.draft=$("task").value;thread.scroll=$("work").scrollTop;thread.pictures=optionsGL.keepImages?[...pictures]:[]
  if(thread.messages.length||thread.draft||pictures.length||thread.renamed||threads.includes(thread))await persist()
 }
 async function switchSpace(dir){
@@ -118,7 +118,7 @@ function setMode(mode){
  $("allowGit").checked=false;$("verify").checked=false;$("requireChange").checked=false
  if(mode==="plan")$("deep").checked=true
  syncAccess();document.body.classList.toggle("talk",mode==="talk");document.body.classList.toggle("noProject",!space);if(typeof showScopeRC==="function"&&document.getElementById("scope"))showScopeRC()
- updateWelcome($("connection").textContent.includes("Edge подключён"))
+ updateWelcome($("connection").textContent.includes("На связи"))
 }
 $("mode").onchange=()=>setMode($("mode").value)
 for(const [id,mode] of [["safeMode","read"],["reviewMode","edit"]])$(id).addEventListener("click",()=>setMode(mode))
@@ -130,13 +130,13 @@ for(const b of document.querySelectorAll("[data-prompt]"))b.addEventListener("cl
  }
 })
 function showThread(t){
- clearJourney();$("answer").hidden=false;resumeRun=null;thread=t;chatUrl="";turn=null;pictures=t.pictures||[];inbox=[];lastReport=""
+ clearJourney();$("answer").hidden=false;resumeRun=null;thread=t;chatUrl="";turn=null;pictures=optionsGL.keepImages?[...(t.pictures||[])]:[];historyDepth=60;inbox=[];lastReport=""
  if(!space)t.mode="talk"
  if(t.mode==="auto")t.mode="edit"
  if(t.inFlight){t.interrupted=true;t.inFlight=false}
  if(t.queued?.length){t.draft=[...t.queued,t.draft].filter(Boolean).join("\n");t.queued=[]}
  setMode(t.mode||"talk");$("chatName").textContent=t.title
- $("modelPicker").textContent=t.model||"Модель · Edge"
+ $("modelPicker").textContent=t.model||"Выбор модели"
  $("suggest").hidden=true;additions.clear()
  $("task").value=t.draft||"";$("queueLine").textContent="";$("corrections").replaceChildren()
  for(const id of ["question","log","answer"])$(id).replaceChildren()
@@ -161,16 +161,19 @@ $("work").addEventListener("scroll",()=>{
 })
 function md(el,text){
  el.innerHTML=DOMPurify.sanitize(markdown.render(text||""),{FORBID_TAGS:["img","svg","style","iframe","video","audio","form","input"],FORBID_ATTR:["href","style"]})
+ formatMath(el)
  for(const code of el.querySelectorAll("pre code")){
  const raw=code.textContent
  if(raw.length<40000)hljs.highlightElement(code)
- code.parentNode.prepend(button("Копировать",()=>navigator.clipboard.writeText(raw)))
+ code.parentNode.prepend(button("Перенос",()=>code.classList.toggle("wrapCode")),button("Развернуть",()=>code.classList.toggle("fullCode")),button("Копировать",()=>navigator.clipboard.writeText(raw)))
  }
 }
 function picture(src){const img=elem("img");img.src=src;img.alt="Вложенное изображение";return img}
 function paintMessages(){
  const view=$("conversation");view.replaceChildren()
- for(const m of thread.messages){
+ const start=Math.max(0,thread.messages.length-historyDepth)
+ if(start)view.append(button("Загрузить предыдущие · "+start,loadEarlier))
+ for(const m of thread.messages.slice(start)){
  const row=elem("div","message "+m.role)
  if(m.role==="user"){
  for(const src of m.images||[])row.append(picture(src))
@@ -192,7 +195,7 @@ function paintMessages(){
  bar.append(button("Экспорт .md",()=>exportText(m.text)))
  row.append(bar)
  }
- decorateMessage(row,m);view.append(row)
+ messageTools(row,m);decorateMessage(row,m);view.append(row)
  }
  $("start").hidden=!!view.childElementCount
 }
@@ -223,7 +226,7 @@ async function packetCard(row,id){
 function paintPictures(){
  const list=$("attachments");list.replaceChildren()
  pictures.forEach((src,i)=>{
- const block=elem("div");block.append(picture(src),button("×",()=>{pictures.splice(i,1);paintPictures();saveDraft().catch(e=>msg(e.message))}));list.append(block)
+ const block=elem("div");block.append(picture(src),button("Рис. "+(i+1)+" · Подписать",()=>{const t=$("task");t.value+=(t.value?"\n":"")+"Рис. "+(i+1)+" — ";t.focus();t.setSelectionRange(t.value.length,t.value.length);t.dispatchEvent(new Event("input"))}),button("×",()=>{pictures.splice(i,1);paintPictures();saveDraft().catch(e=>msg(e.message))}));list.append(block)
  })
 }
 async function addImage(file){
@@ -277,10 +280,11 @@ $("spelling").onclick=spell
 $("task").oninput=()=>{
  $("corrections").replaceChildren()
  clearTimeout(spellTimer)
- spellTimer=setTimeout(()=>{if(!busy)saveDraft()},650)
+ spellTimer=setTimeout(()=>{if(!running)saveDraft()},650)
 }
 async function prepareBridge(){
- if(!turn||prepared)return
+ if(!turn)return
+ if(prepared){const state=await desktop.chat("read","","");if(state.version===4)check(state.url===chatUrl&&state.ready&&!state.dirty&&!state.generating,"Диалог изменился или занят. Шаг не отправлен.");return}
  const state=await desktop.chat("read","","")
  check(!state.error,state.error)
  if(state.version===4){
@@ -299,7 +303,7 @@ async function prepareBridge(){
  guard()
  if(thread.model){check(state.controls,"Обновите расширение до 0.4.3");const chosenModel=await desktop.chat("model",wanted,thread.model);guard();check(chosenModel.model===thread.model,chosenModel.error||"Модель не подтверждена")}
  }else check(!turn.images.length&&thread.mode!=="talk"&&!thread.url,"Обновите расширение Gemini Local в edge://extensions")
- for(const img of turn.images)await interact("image",img)
+ for(const [i,img] of turn.images.entries()){try{await interact("image",img)}catch(e){throw Error("Вложение "+(i+1)+" не подтверждено. Сообщение не отправлено. "+e.message)}}
  if(turn.images.length)await delay(1600)
  prepared=true
 }
@@ -311,7 +315,7 @@ function beginTurn(task){
  $("answer").hidden=false;$("answer").replaceChildren()
  prepared=false
  thread.queued=[...inbox]
- thread.inFlight=true;thread.interrupted=false;turn={text:task,images:pictures,role:"user",time:Date.now()};startTimerGL()
+ thread.inFlight=true;thread.interrupted=false;turn={id:crypto.randomUUID(),text:task,images:pictures,role:"user",time:Date.now()};startTimerGL()
  if(!thread.messages.length&&!thread.renamed)thread.title=task.replace(/\s+/g," ").slice(0,55)
  thread.messages.push(turn);thread.time=Date.now();thread.pictures=[];pictures=[];thread.draft=""
  $("task").value="";$("corrections").replaceChildren();$("task").placeholder="Добавить уточнение…";$("run").textContent="Уточнить ↑"
@@ -322,7 +326,7 @@ async function endTurn(text,run){
  if(!turn)return
  if(/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl))thread.url=chatUrl
  const actions=(run?.events||[]).filter(s=>!/^Шаг \d+$|^Отправлено/.test(s))
- thread.messages.push({role:"model",text,request:turn.text,actions,budget:run?.budget,touched:run?.touched,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
+ thread.messages.push({role:"model",id:crypto.randomUUID(),replyTo:turn.id,text,request:turn.text,actions,budget:run?.budget,touched:run?.touched,time:Date.now(),elapsed:Date.now()-turn.time,status:run?.state,steps:run?.flow?.plan.map(p=>(p.note?"✓ ":"○ ")+p.title),proof:run?.evidence,packets:run?.packets,plan:thread.mode==="plan"})
  thread.scroll=Number.MAX_SAFE_INTEGER
  thread.time=Date.now()
  $("liveActivity")?.remove();thread.inFlight=false;stopTimerGL();notifyGL(run,text)
@@ -330,9 +334,10 @@ async function endTurn(text,run){
  $("task").placeholder="Напишите сообщение…";$("run").textContent="Отправить　↑"
  if(inbox.length&&(run||stopped||!text||text.startsWith("Ответ не получен"))){$("task").value=[...inbox,$("task").value].filter(Boolean).join("\n");inbox=[]}
  $("queueLine").textContent="";thread.draft=$("task").value;thread.queued=[...inbox]
- await persist();paintMessages()
+ const follow=nearBottom();const oldScroll=$("work").scrollTop
+ await persist();paintMessages();deliveryUI(thread)
  $("question").textContent="";$("answer").hidden=true;$("activity").hidden=true
- $("proof").hidden=true;$("progress").hidden=true;bottom()
+ $("proof").hidden=true;$("progress").hidden=true;if(follow)bottom();else $("work").scrollTop=oldScroll
 }
 function agentContext(){
  return {mode:thread.mode,...historyGL(thread,1),instruction:thread.mode==="plan"?"Подготовь только план реализации с критериями приёмки. Не изменяй проект.":"Учитывай историю как контекст. Применяй только актуальную задачу и текущие разрешения."}
@@ -350,7 +355,7 @@ async function plainChat(text,draft="",queued=false){
  await persist()
  journey("Gemini отвечает","Можно добавить следующее сообщение в очередь.")
  const reply=await ask(turn.text+(thread.messages.some(m=>m.status)?"\n\nОтветь обычным текстом Markdown, без протокола локального агента.":""),true)
- await endTurn(reply)
+ thread.pendingSend=null;await endTurn(reply)
  clearJourney();msg("Ответ получен")
  }catch(e){await endTurn("Ответ не получен. "+e.message);clearJourney();msg(e.message)}
  finally{running=false;listThreads();$("mode").disabled=false;$("stop").disabled=true}
@@ -364,6 +369,7 @@ $("run").onclick=async()=>{
  return
  }
  if(busy||!thread)return
+ if(!canSendGL())return
  if(input==="/test"||input==="/undo"){if(!root)return msg("Откройте проект");$(input==="/test"?"cmdtest":"undo").click();return}
  if(/^\/(plan|review)\s/.test(input)){setMode(input.startsWith("/plan")?"plan":"read");$("task").value=input.replace(/^\/\w+\s+/,"")}
  if(thread.mode!=="talk"&&!(thread.mode==="read"&&!chosen.size&&!resumeRun&&space)){
@@ -373,8 +379,8 @@ $("run").onclick=async()=>{
  }
  busy=true
  try{
- await plainChat(input)
- while(!stopped&&inbox.length){const next=inbox[0];await plainChat(next,"",true)}
+ await saveDraft();await plainChat(input)
+ while(!stopped&&!thread.pendingSend&&inbox.length){const next=inbox[0];await plainChat(next,"",true)}
  }catch(e){if(inbox.length){$("task").value=[...inbox,$("task").value].filter(Boolean).join("\n");inbox=[];saveQueue();resizeRC()}msg(e.message)}finally{busy=false}
 }
 $("task").onkeydown=e=>{
@@ -389,7 +395,7 @@ document.addEventListener("keydown",e=>{
  }
  if(e.key==="Escape"&&!document.querySelector("dialog[open]"))openPane("work")
 })
-window.addEventListener("beforeunload",()=>{if(!busy)saveDraft()})
+window.addEventListener("beforeunload",()=>{if(!running)saveDraft()})
 openPane("work")
 $("mode").disabled=true
 const chatReady=new Promise(resolve=>window.addEventListener("DOMContentLoaded",resolve,{once:true})).then(()=>startWorkspace()).finally(()=>{$("mode").disabled=false;document.body.dataset.ready="yes";$("task").focus()})
@@ -442,7 +448,7 @@ async function loadModels(){
  const option=name=>{
  const b=button((current.model===name?"✓ ":"")+(name||"Использовать выбор Edge"),async()=>{
  if(thread!==current||running)return
- current.model=name;$("modelPicker").textContent=name||"Модель · Edge"
+ current.model=name;$("modelPicker").textContent=name||"Выбор модели"
  d.close()
  try{await persist(current)}catch(e){msg(e.message)}
  })

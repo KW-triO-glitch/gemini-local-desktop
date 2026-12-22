@@ -126,7 +126,7 @@ click("run",async()=>{
  git?"Сводки Git всего репозитория будут доступны Gemini.":"",
  verify?"Запуск кода с вашими правами, без песочницы. Вывод отправляется Gemini при ошибке. Сборка: "+$("solution").value+"; тесты: "+($("suite").value||"нет"):""].join("\n")
  const initialSettings=()=>JSON.stringify([thread.id,$("solution").value,$("suite").value,$("filterTests").value,$("memo").value,$("verify").checked,$("allowGit").checked,$("deep").checked,$("limit").value,[...chosen]])
- const lockedSettings=initialSettings()
+ const lockedSettings=initialSettings();await saveDraft()
  await connectGL()
  check(initialSettings()===lockedSettings,"Настройки изменились. Проверьте выбор и повторите отправку.")
  let expectedChat=""

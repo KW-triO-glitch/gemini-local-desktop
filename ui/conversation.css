@@ -1,0 +1,64 @@
+.sheetGL{width:min(580px,85vw);max-height:80vh;overflow:auto;padding:22px;border:1px solid var(--rule);border-radius:20px;background:var(--surface);color:inherit;box-shadow:0 20px 70px #0005}
+.sheetGL::backdrop{background:#0007}
+.sheetGL header{display:flex;justify-content:space-between;align-items:center;background:transparent;padding:0 0 15px;font-size:17px}
+.sheetGL p{white-space:pre-line;line-height:1.75;color:var(--quiet)}
+.sheetGL input,.sheetGL textarea{display:block;width:100%;margin:10px 0;padding:12px}
+.sheetGL textarea{min-height:110px}
+.sheetGL button{margin:4px}
+.hitsGL{max-height:46vh;overflow:auto;display:grid;gap:4px;margin-top:12px}
+.hitsGL button{white-space:normal;overflow-wrap:anywhere;text-align:left;background:transparent;line-height:1.5}
+.hitsGL button:hover{background:#8882}
+#findChat,#setupGL{background:transparent;color:var(--quiet);font-size:13px;border:0}
+#setupGL{margin-top:16px}
+#findChat:hover,#setupGL:hover{color:inherit;background:#8882}
+.message.foundGL{outline:2px solid #65af99;outline-offset:6px;border-radius:12px}
+.message .userTools{display:flex;justify-content:flex-end;gap:4px;margin:2px 0}
+.message footer{flex-wrap:wrap}
+.message footer button{font-size:12px;color:var(--quiet);padding:4px 7px;background:transparent}
+.message footer button:hover{background:#8882;color:inherit}
+.message .bubble{white-space:pre-wrap;overflow-wrap:anywhere}
+.prose pre code{display:block;max-height:460px;overflow:auto}
+.prose pre code.fullCode{max-height:none}
+.prose pre code.wrapCode{white-space:pre-wrap;overflow-wrap:anywhere}
+.prose pre button{position:static!important;margin:0 5px 8px 0}
+.prose math{overflow:auto;max-width:100%}
+:focus-visible{outline:2px solid #77bcff;outline-offset:2px}
+#delivery{margin:10px auto;max-width:760px;padding:14px;flex-wrap:wrap}
+#delivery div{width:100%}
+.dayGL{--surface:#fff;--side:#f5f6f7;--rule:#d8dce2;--quiet:#505d6b;--brand:#12694e;color-scheme:light}
+body.dayGL,body.dayGL :is(main,#work,.compose,#drawer,#start,.box,.sheetGL,dialog,.page,#rail,#status,header,#rail #searchThread,#conversation,#task,#journey,#extra,#suggest,#attachments,#queueLine,#feed){background:var(--surface);color:#182330;border-color:var(--rule)}
+body.dayGL :is(#rail,#rail #searchThread,#status,.message .bubble,.runCard,.recover,.thread.here,#rail .thread.here){background:var(--side);color:#202d38}
+body.dayGL :is(button,input,textarea,select,.author,small,label,summary,.duration,.outcome,.prose,.prose p,.prose li,.prose strong,.prose td,.prose th,h1,h2,h3,#rail #open,#connection,#chatName,#start p,#start strong,#start small,.message footer button){color:#243647!important;border-color:#cdd5de}
+body.dayGL :is(button,input,textarea,select,.prose th,.prose td,.thread,.glRow,.timeline,.actions,#drawer footer,.suggest){background:#f1f4f7}
+body.dayGL :is(button:hover,#rail button:hover,.go){background:#d7eae6!important}
+body.dayGL .prose pre,body.dayGL .prose pre code{background:#1e242c;color:#eee}
+body.dayGL .prose pre button{background:#e8edf2}
+body.dayGL ::placeholder{color:#596472}
+@media(max-width:1100px){#work,.compose{padding-inline:16px}#findChat{padding:4px}#rail{padding-inline:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+body.noProject.talk main>section>nav #findChat,#findChat{display:inline-flex!important;align-items:center;gap:6px}
+#findChat:before{content:"⌕";font-size:20px}
+.message .prose pre button,.prose pre button{display:inline-flex}
+.message .prose pre{padding:10px 14px}
+.message .prose pre code{padding:10px 2px}
+.message .bubble{max-width:85%}
+.message.user{margin-bottom:20px}
+.message.model{margin-bottom:27px}
+.message footer{gap:4px}
+#work .message .author{font-size:14px}
+#work .message{font-size:16px;line-height:1.62}
+.message:not(:focus-within):not(:hover) footer{opacity:.78}
+#work .message footer button{font-size:12px}
+#rail{width:var(--railSize,clamp(235px,19vw,304px));position:relative}
+.railGrip{position:absolute;height:100%;top:0;right:-3px;width:7px;cursor:col-resize;z-index:4}
+.railGrip:hover{background:#83b8aa50}
+.checksGL{padding:12px 16px;background:#8881;border-radius:12px;line-height:2}
+nav button[data-tab]:not([data-tab=changes]):not([data-tab=work]){display:none}
+#moreGL{padding:6px 10px}
+.noProject #moreGL{display:none}
+@media(min-width:1600px){#drawer{width:clamp(440px,33vw,880px)}}
+@media(max-width:1180px){#rail{max-width:215px}.message footer button{font-size:11px}}
+:focus-visible{outline:2px solid #61bbaa!important;outline-offset:2px}
+#work .message footer button{opacity:1;color:#b5bac2}
+#work .message footer{opacity:1}

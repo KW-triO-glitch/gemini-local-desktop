@@ -5,7 +5,7 @@ const {_electron}=require("playwright-core"),fs=require("fs"),path=require("path
  fs.writeFileSync(path.join(root,"Player.cs"),"class Player { Team team; }")
  fs.writeFileSync(path.join(root,"Team.cs"),"class Team {}")
  require("child_process").execFileSync("git",["init","-q"],{cwd:root,windowsHide:true})
- const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc3/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
+ const app=await _electron.launch({executablePath:path.resolve("release-1.0-rc5/Gemini Local Desktop.exe"),args:["--isolated-ui-test","--user-data-dir="+data]})
  try{
  const w=await app.firstWindow(),errors=[]
  w.setDefaultTimeout(5000)

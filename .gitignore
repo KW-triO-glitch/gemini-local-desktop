@@ -31,3 +31,5 @@ Install-*.ps1
 bridge/legacy.js
 ui/manifest.json
 ui/worker.js
+
+ui/math/

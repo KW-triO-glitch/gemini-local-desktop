@@ -139,8 +139,7 @@ async function ask(text,plain=false){
  await prepareBridge()
  check(text.length<=100000,"Слишком большой запрос. Уменьшите выбор.")
  $("draft").value=text
- await interact("fill",text);await delay(650)
- const start=await interact("send",text)
+ const start=await sendOnceGL(text,plain)
  if(activeRun?.flow)activeRun.flow.sent=(activeRun.flow.sent||0)+text.length
  log("Отправлено символов: "+text.length)
  let previewText="",prev="",since=0,readFailures=0
@@ -156,12 +155,14 @@ async function ask(text,plain=false){
  if(r.url!==chatUrl){
  check(r.url&&/\/app\/?$/.test(new URL(chatUrl).pathname)&&/\/app\/[\w-]+$/.test(new URL(r.url).pathname),"Диалог изменился")
  chatUrl=r.url
- if(turn&&/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl)){thread.url=chatUrl;await persist()}
+ if(turn&&/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(chatUrl)){thread.url=chatUrl;if(thread.pendingSend)thread.pendingSend.url=chatUrl;await persist()}
  }
- if(plain&&r.count>start.count&&r.answer&&previewText!==r.answer){previewText=r.answer;const body=elem("div","prose");md(body,r.answer);$("answer").replaceChildren(body)}
+ if(r.count>start.count+1)throw Error("В диалоге появились другие ответы. Проверьте переписку в Edge.")
+ if(plain&&r.count>start.count&&r.answer&&previewText!==r.answer){const follow=nearBottom();previewText=r.answer;const body=elem("div","prose");md(body,r.answer);$("answer").replaceChildren(body);if(follow)bottom()}
  if(r.count<=start.count||r.generating||!r.answer){since=0;continue}
  if(!since||prev!==r.answer){since=Date.now();prev=r.answer;continue}
  if(Date.now()-since<(plain?1400:3000))continue
+ if(turn&&!plain){thread.pendingSend=null;await persist()}
  if(plain)return prev
  $("reply").value=prev
  try{return JSON.parse(prev.trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,""))}
@@ -174,7 +175,7 @@ async function ask(text,plain=false){
  throw Error("Ответ не соответствует JSON. "+pos+help)
  }
  }
- throw Error("Нет завершённого ответа за 4 минуты")
+ throw Error("Время ожидания истекло. Проверьте ответ в исходном диалоге.")
  }finally{awaitingGemini=false}
 }
 

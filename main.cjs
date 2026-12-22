@@ -29,7 +29,20 @@ ipcMain.handle("files",(_,dir,...args)=>{if(!writable&&!["kind","list","read"].i
 ipcMain.handle("command",(_,data)=>{if(!writable&&!["status","diff","log","sdk"].includes(data.op))throw Error("Только чтение");if(!root)throw Error("Откройте проект");return commands.run(root,data)})
 ipcMain.handle("stop",()=>{commands.kill();symbols.clear()})
 let pairing="",launched=0
+ipcMain.handle("setupState",async()=>{
+ const base=process.env.ProgramFiles||"C:\\Program Files"
+ const edge=[base,process.env["ProgramFiles(x86)"],process.env.LOCALAPPDATA].some(p=>p&&fs.existsSync(path.join(p,"Microsoft","Edge","Application","msedge.exe")))
+ const runtime=fs.existsSync(path.join(base,"nodejs","node.exe"))
+ let bridge=false
+ try{
+ const {stdout}=await require("util").promisify(require("child_process").execFile)(path.join(process.env.SystemRoot,"System32","reg.exe"),["query","HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\local.gemini.desktop","/ve"],{windowsHide:true,timeout:4000})
+ const file=stdout.match(/REG_SZ\s+([^\r\n]+)/)?.[1]?.trim()
+ if(file)bridge=fs.existsSync(JSON.parse(fs.readFileSync(file,"utf8")).path)
+ }catch{}
+ return {edge,runtime,bridge,connected:!!socket&&!pairing}
+})
 ipcMain.handle("edge",async(_,auto=false)=>{
+ if(typeof auto==="string"&&/^https:\/\/gemini\.google\.com\/app\/[\w-]+$/.test(auto))return shell.openExternal("microsoft-edge:"+auto)
  if(!auto)return shell.openExternal("microsoft-edge:https://gemini.google.com/app")
  if(socket&&pairing&&Date.now()-launched>18000){socket.destroy();socket=null}
  if(socket||Date.now()-launched<18000)return
@@ -66,7 +79,7 @@ function listen(){
 app.on("second-instance",()=>{win?.show();win?.restore();win?.focus()})
 app.whenReady().then(async()=>{
  listen()
- win=new BrowserWindow({width:1420,height:940,minWidth:1060,minHeight:720,show:!testing,icon:path.join(__dirname,"app.ico"),autoHideMenuBar:true,backgroundColor:"#10141c",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,sandbox:true,nodeIntegration:false}})
+ win=new BrowserWindow({width:1420,height:940,minWidth:960,minHeight:640,show:!testing,icon:path.join(__dirname,"app.ico"),autoHideMenuBar:true,backgroundColor:"#10141c",webPreferences:{preload:path.join(__dirname,"preload.cjs"),contextIsolation:true,sandbox:true,nodeIntegration:false}})
  require("./studio.cjs")(win,()=>root,()=>writable)
  require("./updates.cjs").installHandlers(win)
  const web=win.webContents
